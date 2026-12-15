@@ -1,10 +1,60 @@
 import re
+import httpx
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
 from app.models import EligibilityResult, Farm, FarmCrop, FarmerProfile, Scheme
 from app.modules.knowledge.retrieval import retrieve_knowledge_chunks
 from app.modules.language.provider import detect_language
+
+
+GEMINI_MODEL = "gemini-2.5-flash"
+
+
+def _synthesize_with_gemini(
+    api_key: str,
+    user_message: str,
+    lang: str,
+    context_blocks: list[str],
+    state: str | None,
+    crops: list[str],
+) -> str | None:
+    if not api_key or not context_blocks:
+        return None
+    lang_name = "Hindi" if lang == "hi" else "Marathi" if lang == "mr" else "English"
+    system_instruction = (
+        f"You are GramSetu Saathi, a helpful agricultural and government-scheme assistant for Indian farmers. "
+        f"Respond clearly and concisely in {lang_name}. "
+        f"Use ONLY the verified context provided below. Do not invent schemes, eligibility rules, benefits, "
+        f"or pesticide/chemical dosages. Always recommend consulting the nearest Krishi Vigyan Kendra (KVK) "
+        f"for field-level treatment decisions."
+    )
+    non_pii_context = f"Region/State: {state or 'India'}\nRegistered crops: {', '.join(crops) if crops else 'Unspecified'}\n\nVerified Sources:\n" + "\n".join(context_blocks)
+    payload = {
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": [
+            {
+                "role": "user",
+                "parts": [{"text": f"{non_pii_context}\n\nFarmer question: {user_message}"}],
+            }
+        ],
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 500},
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            resp = client.post(url, headers={"x-goog-api-key": api_key}, json=payload)
+            if resp.status_code != 200:
+                return None
+            data = resp.json()
+            candidates = data.get("candidates") or []
+            if not candidates:
+                return None
+            parts = candidates[0].get("content", {}).get("parts") or []
+            text = "".join(p.get("text", "") for p in parts).strip()
+            return text or None
+    except httpx.HTTPError:
+        return None
 
 
 SCHEME_KEYWORDS = {
@@ -86,6 +136,12 @@ def generate_assistant_reply(
             )
 
         if lines:
+            if settings.GEMINI_API_KEY:
+                gem = _synthesize_with_gemini(
+                    settings.GEMINI_API_KEY, user_message, lang, lines, farmer.state, []
+                )
+                if gem:
+                    return gem, detected_lang, intent, citations, f"gemini:{GEMINI_MODEL}"
             header = (
                 "आपके प्रोफ़ाइल के आधार पर सत्यापित सरकारी योजनाएं:"
                 if lang == "hi"
@@ -144,6 +200,13 @@ def generate_assistant_reply(
                 "similarity": ch.similarity,
             }
         )
+
+    if settings.GEMINI_API_KEY:
+        gem = _synthesize_with_gemini(
+            settings.GEMINI_API_KEY, user_message, lang, excerpts, farmer.state, farmer_crops
+        )
+        if gem:
+            return gem, detected_lang, intent, citations, f"gemini:{GEMINI_MODEL}"
 
     disclaimer = (
         "\n\nनोट: सटीक उपचार हेतु स्थानीय कृषि विज्ञान केंद्र (KVK) से परामर्श लें।"
