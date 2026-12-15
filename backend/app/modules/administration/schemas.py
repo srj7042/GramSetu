@@ -19,14 +19,23 @@ class AdminSchemeDocumentInput(BaseModel):
     is_mandatory: bool = True
 
 
+class AdminSectorCreate(BaseModel):
+    code: str = Field(..., min_length=2, max_length=64)
+    name_translations: dict
+    description_translations: dict = Field(default_factory=dict)
+    display_order: int = 100
+
+
 class AdminSchemeCreate(BaseModel):
     code: str = Field(..., min_length=2, max_length=80)
+    sector_id: uuid.UUID | None = None
     title_translations: dict
     description_translations: dict
     benefit_summary_translations: dict = Field(default_factory=dict)
     department: str = Field(..., min_length=2, max_length=200)
-    level: str = Field(..., pattern="^(central|state)$")
+    level: str = Field(..., pattern="^(central|state|ut)$")
     state: str | None = None
+    beneficiary_types: list[str] = Field(default_factory=list)
     official_url: str = Field(..., min_length=5)
     application_start_date: date | None = None
     application_end_date: date | None = None
@@ -36,9 +45,11 @@ class AdminSchemeCreate(BaseModel):
 
 
 class AdminSchemeUpdate(BaseModel):
+    sector_id: uuid.UUID | None = None
     title_translations: dict | None = None
     description_translations: dict | None = None
     benefit_summary_translations: dict | None = None
+    beneficiary_types: list[str] | None = None
     verification_status: str | None = Field(default=None, pattern="^(verified|unverified|expired)$")
     application_end_date: date | None = None
     is_active: bool | None = None

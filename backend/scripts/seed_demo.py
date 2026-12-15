@@ -36,6 +36,7 @@ from app.models import (
     User,
 )
 from app.modules.knowledge.embeddings import compute_embedding
+from scripts.seed_multi_sector import seed_multi_sector
 
 
 def seed() -> None:
@@ -659,6 +660,7 @@ def seed() -> None:
             )
             db.add(demo_admin)
 
+        seed_multi_sector(db)
         db.commit()
         print("Seed completed successfully.")
     finally:

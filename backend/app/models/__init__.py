@@ -5,6 +5,7 @@ from app.models.schemes import (
     SchemeDocument,
     SchemeRule,
     SchemeVersion,
+    Sector,
 )
 from app.models.crop_intel import CropDiagnosis, CropModel, ExpertEscalation
 from app.models.knowledge_assistant import (
@@ -34,6 +35,7 @@ __all__ = [
     "SchemeDocument",
     "SchemeRule",
     "SchemeVersion",
+    "Sector",
     "SystemSetting",
     "User",
 ]

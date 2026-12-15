@@ -13,6 +13,10 @@ class FarmerProfileResponse(BaseModel):
     total_land_acres: float | None
     farmer_category: str | None
     irrigation_access: bool | None
+    age: int | None
+    gender: str | None
+    occupation: str | None
+    annual_income_inr: float | None
     onboarding_completed: bool
 
     model_config = {"from_attributes": True}
@@ -27,4 +31,8 @@ class FarmerProfileUpdate(BaseModel):
     total_land_acres: float | None = Field(default=None, ge=0.0, le=10000.0)
     farmer_category: str | None = Field(default=None, pattern="^(marginal|small|semi_medium|medium|large|tenant|institutional)$")
     irrigation_access: bool | None = None
+    age: int | None = Field(default=None, ge=0, le=120)
+    gender: str | None = Field(default=None, pattern="^(female|male|other)$")
+    occupation: str | None = Field(default=None, max_length=60)
+    annual_income_inr: float | None = Field(default=None, ge=0.0)
     onboarding_completed: bool | None = None

@@ -33,52 +33,48 @@ export default function DashboardPage() {
   }, []);
 
   const potentialCount = matches.filter((m) => m.status === "potential_match").length;
-  const needsInfoCount = matches.filter((m) => m.status === "needs_information").length;
   const totalAcres = farms.reduce((acc, f) => acc + (f.area_acres || 0), 0);
 
-  const nextStepHref =
-    farms.length === 0 ? "/farms" : matches.length === 0 || needsInfoCount > 0 ? "/schemes" : "/schemes";
+  const nextStepHref = farms.length === 0 ? "/farms" : "/schemes";
   const nextStepTitle =
     farms.length === 0
-      ? "Next Step: Register your first farm plot"
+      ? t("next_step_farm", "Next Step: Register your first farm plot")
       : matches.length === 0
-      ? "Next Step: Run Yojana Mitra eligibility check"
-      : `Next Step: Review ${potentialCount} matched scheme(s)`;
+      ? t("next_step_match", "Next Step: Run Yojana Mitra eligibility check")
+      : `${t("next_step_review", "Next Step: Review matched schemes")} (${potentialCount})`;
   const nextStepSub =
     farms.length === 0
-      ? "Add landholding & crops so schemes can match automatically"
+      ? t("next_step_farm_sub", "Add landholding & crops so schemes can match automatically")
       : matches.length === 0
-      ? "Deterministic check against verified Central & State schemes"
-      : needsInfoCount > 0
-      ? `${needsInfoCount} scheme(s) need additional profile details`
-      : "Open verified scheme details and document checklists";
+      ? t("next_step_match_sub", "Deterministic check against verified Central & State schemes")
+      : t("next_step_review_sub", "Open verified scheme details and document checklists");
 
   const bands = [
     {
       href: "/schemes",
       title: t("schemes", "Yojana Mitra"),
-      desc: matches.length ? `${potentialCount} potential match(es)` : "Check government scheme eligibility",
-      metric: matches.length ? `${potentialCount}/${matches.length}` : "Check",
+      desc: t("cap_yojana_title", "Scheme Discovery"),
+      metric: matches.length ? `${potentialCount}/${matches.length}` : t("check_eligibility", "Check"),
       icon: FileCheck2,
     },
     {
       href: "/crop-assistant",
       title: t("crop_ai", "Smart Krishi"),
-      desc: "Inspect crop leaf photo & escalate to KVK experts",
+      desc: t("crop_image_check", "Crop Image Check"),
       metric: "Photo",
       icon: Camera,
     },
     {
       href: "/assistant",
       title: t("assistant", "GramSetu Saathi"),
-      desc: "Ask by voice or text in Hindi, Marathi, English",
+      desc: t("cap_saathi_tag", "HI • MR • EN"),
       metric: "Voice",
       icon: MessageCircle,
     },
     {
       href: "/farms",
       title: t("farms", "My Farms"),
-      desc: `${farms.length} registered farm plot(s)`,
+      desc: `${farms.length}`,
       metric: `${totalAcres.toFixed(1)} ac`,
       icon: Sprout,
     },
@@ -86,11 +82,10 @@ export default function DashboardPage() {
 
   return (
     <MobileShell
-      title="GramSetu"
-      subtitle={user?.full_name ? `${user.full_name} • ${totalAcres.toFixed(1)} acres` : undefined}
+      title={t("dashboard", "Dashboard")}
+      subtitle={user?.full_name ? `${user.full_name} • ${totalAcres.toFixed(1)} ac` : undefined}
     >
       <div className="space-y-4">
-        {/* Signature Move: Marigold Directional Signpost Band */}
         <Link
           href={nextStepHref}
           className="block rounded-xl bg-[#D97706] text-[#18211B] p-4 border-2 border-[#B45309] hover:bg-[#E08212] transition-colors"
@@ -106,8 +101,7 @@ export default function DashboardPage() {
           </div>
         </Link>
 
-        {/* Wayfinder Action Bands with Tabular Right-Aligned Metrics */}
-        <section aria-label="Core farmer tools" className="space-y-3">
+        <section aria-label={t("dashboard", "Dashboard")} className="space-y-3">
           {bands.map((b) => {
             const Icon = b.icon;
             return (
@@ -125,7 +119,7 @@ export default function DashboardPage() {
                     <div className="text-xs text-[#46544B] mt-0.5 truncate">{b.desc}</div>
                   </div>
                 </div>
-                <span className="font-extrabold text-base text-[#14452B] tabular-nums shrink-0">
+                <span className="font-extrabold text-sm text-[#14452B] tabular-nums shrink-0">
                   {b.metric}
                 </span>
               </Link>
@@ -136,3 +130,4 @@ export default function DashboardPage() {
     </MobileShell>
   );
 }
+

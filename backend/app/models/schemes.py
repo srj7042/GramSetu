@@ -8,17 +8,34 @@ from app.core.database import Base
 from app.models.users_farms import TimestampMixin
 
 
+class Sector(Base, TimestampMixin):
+    __tablename__ = "sectors"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    name_translations: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    description_translations: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    display_order: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
+
+    schemes: Mapped[list["Scheme"]] = relationship(back_populates="sector")
+
+
 class Scheme(Base, TimestampMixin):
     __tablename__ = "schemes"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     code: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
+    sector_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("sectors.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     title_translations: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     description_translations: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     benefit_summary_translations: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     department: Mapped[str] = mapped_column(String(200), nullable=False)
-    level: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # central, state
+    level: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # central, state, ut
     state: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    beneficiary_types: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     official_url: Mapped[str] = mapped_column(Text, nullable=False)
     application_start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     application_end_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
@@ -26,9 +43,14 @@ class Scheme(Base, TimestampMixin):
         String(32), default="unverified", nullable=False, index=True
     )  # verified, unverified, expired
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_check_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    source_check_http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_check_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     current_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
 
+    sector: Mapped["Sector | None"] = relationship(back_populates="schemes")
     versions: Mapped[list["SchemeVersion"]] = relationship(back_populates="scheme", cascade="all, delete-orphan")
     rules: Mapped[list["SchemeRule"]] = relationship(back_populates="scheme", cascade="all, delete-orphan")
     documents: Mapped[list["SchemeDocument"]] = relationship(back_populates="scheme", cascade="all, delete-orphan")

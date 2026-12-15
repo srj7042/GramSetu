@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
+import httpx
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.models import (
@@ -12,6 +13,7 @@ from app.models import (
     SchemeDocument,
     SchemeRule,
     SchemeVersion,
+    Sector,
     SystemSetting,
     User,
 )
@@ -22,12 +24,14 @@ from app.modules.administration.schemas import (
     AdminSchemeCreate,
     AdminSchemeRuleInput,
     AdminSchemeUpdate,
+    AdminSectorCreate,
     AuditLogResponse,
     SystemSettingUpdate,
 )
 from app.modules.authentication.dependencies import require_admin
 from app.modules.crop_intelligence.schemas import CropModelResponse, EscalationResponse
-from app.modules.schemes.schemas import SchemeRuleResponse, SchemeSummaryResponse
+from app.modules.schemes.router import serialize_scheme
+from app.modules.schemes.schemas import SchemeRuleResponse, SchemeSummaryResponse, SectorResponse
 
 router = APIRouter(prefix="/admin", tags=["administration"])
 
@@ -53,6 +57,31 @@ def _log_audit(
     )
 
 
+@router.post("/sectors", response_model=SectorResponse, status_code=status.HTTP_201_CREATED)
+def create_sector(
+    payload: AdminSectorCreate,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    code = payload.code.strip().lower()
+    if db.query(Sector).filter(Sector.code == code).first():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Sector code already exists.")
+    sector = Sector(
+        code=code,
+        name_translations=payload.name_translations,
+        description_translations=payload.description_translations,
+        display_order=payload.display_order,
+        is_active=True,
+    )
+    db.add(sector)
+    db.flush()
+    _log_audit(db, request, admin, "sector.create", "sector", str(sector.id), {"code": code})
+    db.commit()
+    db.refresh(sector)
+    return sector
+
+
 @router.post("/schemes", response_model=SchemeSummaryResponse, status_code=status.HTTP_201_CREATED)
 def create_scheme(
     payload: AdminSchemeCreate,
@@ -66,12 +95,14 @@ def create_scheme(
     now = datetime.now(timezone.utc)
     scheme = Scheme(
         code=payload.code.strip(),
+        sector_id=payload.sector_id,
         title_translations=payload.title_translations,
         description_translations=payload.description_translations,
         benefit_summary_translations=payload.benefit_summary_translations,
         department=payload.department.strip(),
         level=payload.level,
         state=payload.state.strip() if payload.state else None,
+        beneficiary_types=payload.beneficiary_types,
         official_url=payload.official_url.strip(),
         application_start_date=payload.application_start_date,
         application_end_date=payload.application_end_date,
@@ -87,7 +118,7 @@ def create_scheme(
         SchemeVersion(
             scheme_id=scheme.id,
             version_number=1,
-            snapshot={"code": scheme.code, "verification_status": scheme.verification_status},
+            snapshot={"code": scheme.code, "verification_status": scheme.verification_status, "level": scheme.level},
             change_summary="Created by admin",
             changed_by_user_id=admin.id,
         )
@@ -99,8 +130,53 @@ def create_scheme(
 
     _log_audit(db, request, admin, "scheme.create", "scheme", str(scheme.id), {"code": scheme.code})
     db.commit()
+    scheme = db.query(Scheme).options(joinedload(Scheme.sector)).filter(Scheme.id == scheme.id).first()
+    return serialize_scheme(scheme)
+
+
+@router.post("/schemes/{scheme_id}/verify-source", response_model=SchemeSummaryResponse)
+def verify_scheme_source(
+    scheme_id: uuid.UUID,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    scheme = db.query(Scheme).options(joinedload(Scheme.sector)).filter(Scheme.id == scheme_id).first()
+    if not scheme:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Scheme not found.")
+
+    now = datetime.now(timezone.utc)
+    try:
+        with httpx.Client(timeout=6.0, follow_redirects=True) as client:
+            resp = client.head(scheme.official_url)
+            if resp.status_code in (403, 405):
+                resp = client.get(scheme.official_url)
+        scheme.source_last_checked_at = now
+        scheme.source_check_http_status = resp.status_code
+        if 200 <= resp.status_code < 400:
+            scheme.source_check_status = "reachable"
+            scheme.source_check_notes = f"Official URL responded with HTTP {resp.status_code}."
+        else:
+            scheme.source_check_status = "http_error"
+            scheme.source_check_notes = f"Official URL returned HTTP {resp.status_code}; manual verification required."
+    except httpx.HTTPError as exc:
+        scheme.source_last_checked_at = now
+        scheme.source_check_http_status = None
+        scheme.source_check_status = "unreachable"
+        scheme.source_check_notes = f"Source check failed ({type(exc).__name__}); verify manually."
+
+    _log_audit(
+        db,
+        request,
+        admin,
+        "scheme.verify_source",
+        "scheme",
+        str(scheme.id),
+        {"status": scheme.source_check_status, "http_status": scheme.source_check_http_status},
+    )
+    db.commit()
     db.refresh(scheme)
-    return scheme
+    return serialize_scheme(scheme)
 
 
 @router.put("/schemes/{scheme_id}", response_model=SchemeSummaryResponse)
@@ -133,8 +209,8 @@ def update_scheme(
     )
     _log_audit(db, request, admin, "scheme.update", "scheme", str(scheme.id), {"version": scheme.current_version})
     db.commit()
-    db.refresh(scheme)
-    return scheme
+    scheme = db.query(Scheme).options(joinedload(Scheme.sector)).filter(Scheme.id == scheme.id).first()
+    return serialize_scheme(scheme)
 
 
 @router.post("/schemes/{scheme_id}/rules", response_model=SchemeRuleResponse, status_code=status.HTTP_201_CREATED)
