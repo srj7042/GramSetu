@@ -29,9 +29,16 @@ psql -d gramsetu_test -c 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSIO
 
 Then run:
 
+**macOS / Linux:**
 ```bash
 ./run.sh
 ```
+
+**Windows (PowerShell or Command Prompt):**
+```powershell
+.\run.ps1
+```
+*(or double-click `run.bat`; if your Windows PostgreSQL `postgres` user has a password, update `DATABASE_URL` in `.env` first.)*
 
 `./run.sh` automatically creates `.env` (if missing), sets up `backend/.venv` and `frontend/node_modules`, runs `alembic upgrade head`, seeds demonstration data if empty (pass `./run.sh --seed` to re-run seeding), and starts:
 - **Frontend PWA:** `http://127.0.0.1:3000`
