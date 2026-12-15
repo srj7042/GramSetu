@@ -32,7 +32,7 @@ def retrieve_knowledge_chunks(
     crop_tag: str | None = None,
     topic_tag: str | None = None,
     limit: int = 5,
-    min_similarity: float = 0.05,
+    min_similarity: float = 0.18,
 ) -> list[RetrievedChunk]:
     q_vec = compute_embedding(query)
     vec_literal = "[" + ",".join(f"{x:.6f}" for x in q_vec) + "]"

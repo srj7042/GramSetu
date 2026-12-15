@@ -66,11 +66,14 @@ CROP_KEYWORDS = {
     "फसल", "रोग", "कीट", "पत्ती", "गेहूं", "धान", "सोयाबीन", "कापूस", "पीक", "माती",
 }
 DOSAGE_KEYWORDS = {"dosage", "dose", "ml per liter", "spray quantity", "pesticide amount", "मात्रा", "कितना छिड़काव", "औषध प्रमाण"}
+WEATHER_KEYWORDS = {"weather", "rain", "temperature", "forecast", "monsoon", "humidity", "मौसम", "बारिश", "तापमान", "हवामान", "पाऊस"}
 
 
 def classify_intent(query: str) -> str:
     lower = query.lower()
     tokens = set(re.findall(r"[\w\u0900-\u097F-]+", lower))
+    if tokens & WEATHER_KEYWORDS:
+        return "weather_query"
     if tokens & SCHEME_KEYWORDS or any(k in lower for k in ("pm-kisan", "pm kisan", "pmfby", "yojana", "योजना")):
         return "scheme_query"
     if tokens & CROP_KEYWORDS or any(k in lower for k in ("disease", "rust", "blast", "रोग", "पीक")):
@@ -98,6 +101,22 @@ def generate_assistant_reply(
             "for verified crop- and region-specific dosage guidance."
         )
         return reply, detected_lang, intent, [], provider_used
+
+    if intent == "weather_query":
+        reply = (
+            "लाइव मौसम सेवा अभी इस सिस्टम से जुड़ी नहीं है। सटीक जिला-वार मौसम पूर्वानुमान के लिए कृपया भारत मौसम विज्ञान विभाग (IMD Mausam: https://mausam.imd.gov.in/) या मेघदूत ऐप देखें।"
+            if lang == "hi"
+            else "थेट हवामान सेवा अद्याप या प्रणालीशी जोडलेली नाही. अचूक जिल्हावार हवामान अंदाजासाठी कृपया IMD Mausam (https://mausam.imd.gov.in/) किंवा मेघदूत अ‍ॅप पहा."
+            if lang == "mr"
+            else "Live weather data is currently unavailable (no weather API integration configured). Please check the India Meteorological Department portal (https://mausam.imd.gov.in/) for official district-level forecasts."
+        )
+        return (
+            reply,
+            detected_lang,
+            intent,
+            [{"type": "weather", "organization": "India Meteorological Department (IMD)", "title": "IMD Mausam Portal", "original_url": "https://mausam.imd.gov.in/"}],
+            provider_used,
+        )
 
     citations: list[dict] = []
 
