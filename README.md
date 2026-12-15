@@ -55,10 +55,3 @@ cd backend && .venv/bin/pytest -v
 cd frontend && ./node_modules/.bin/tsc --noEmit
 cd frontend && pnpm run build
 ```
-
-## Documentation
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Modular monolith & security controls
-- [DATABASE.md](DATABASE.md) — 20+ normalized tables, pgvector HNSW, and RLS policies
-- [API.md](API.md) — `/api/v1` REST endpoints
-- [SOURCES.md](SOURCES.md) — Verified government portals & agricultural sources
-- [PRODUCT.md](PRODUCT.md) & [DESIGN.md](DESIGN.md) — Product truth & Village Milestone & Wayfinder design tokens

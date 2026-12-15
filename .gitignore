@@ -24,5 +24,15 @@ backend/models/*.onnx
 backend/models/*.pt
 GramSetu-Dataset/
 
+# Local-only markdown docs (keep only root README.md on GitHub)
+API.md
+ARCHITECTURE.md
+DATABASE.md
+DESIGN.md
+PRODUCT.md
+SOURCES.md
+frontend/AGENTS.md
+frontend/README.md
+
 # OS
 .DS_Store
