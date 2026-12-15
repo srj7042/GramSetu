@@ -39,8 +39,8 @@ Then run:
 
 ## Demo Seed Accounts
 Created only by `backend/scripts/seed_demo.py` (flagged `is_demo=True`):
-- **Demo Farmer:** Phone `9999900001` / Password `DemoFarmer#2026`
-- **Demo Admin:** Email `admin@gramsetu.local` / Password `DemoAdmin#2026`
+- **Demo Farmer:** Phone `9999900001` / Password `DemoFarmer`
+- **Demo Admin:** Email `admin@gramsetu.local` / Password `DemoAdmin`
 
 ## Running Tests & Typechecks
 ```bash

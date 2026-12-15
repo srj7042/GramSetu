@@ -44,7 +44,7 @@ Unlike generic chatbots or static government portals, GramSetu enforces zero har
 
 - Verified government scheme records (`PM-KISAN`, `PMFBY`, `Namo Shetkari Mahasanman Nidhi`) with official URLs in `SOURCES.md` and `backend/scripts/seed_demo.py`.
 - Verified ICAR / Ministry of Agriculture knowledge excerpts indexed in `knowledge_documents` / `knowledge_chunks`.
-- Demo farmer account (`9999900001` / `DemoFarmer#2026`) clearly flagged `is_demo=True`.
+- Demo farmer account (`9999900001` / `DemoFarmer`) clearly flagged `is_demo=True`.
 
 ## Product Principles
 

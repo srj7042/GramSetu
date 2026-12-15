@@ -674,7 +674,7 @@ def seed() -> None:
             demo_farmer_user = User(
                 phone="9999900001",
                 email="demo.farmer@gramsetu.local",
-                password_hash=hash_password("DemoFarmer#2026"),
+                password_hash=hash_password("DemoFarmer"),
                 role="farmer",
                 is_demo=True,
             )
@@ -719,15 +719,20 @@ def seed() -> None:
                 )
             )
 
+        else:
+            demo_farmer_user.password_hash = hash_password("DemoFarmer")
+
         demo_admin = db.query(User).filter_by(email="admin@gramsetu.local").first()
         if not demo_admin:
             demo_admin = User(
                 email="admin@gramsetu.local",
-                password_hash=hash_password("DemoAdmin#2026"),
+                password_hash=hash_password("DemoAdmin"),
                 role="admin",
                 is_demo=True,
             )
             db.add(demo_admin)
+        else:
+            demo_admin.password_hash = hash_password("DemoAdmin")
 
         seed_multi_sector(db)
         db.commit()
