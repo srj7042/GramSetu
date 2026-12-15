@@ -21,19 +21,28 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# 1. Ensure .env exists with strong random secrets
+# 1. Ensure .env exists with strong random secrets and current OS user for local Postgres
 if [[ ! -f .env ]]; then
   echo "Creating .env from .env.example..."
   cp .env.example .env
   JWT_VAL="$(openssl rand -hex 32)"
   URL_VAL="$(openssl rand -hex 32)"
+  PG_USER="$(whoami)"
   if [[ "$(uname)" == "Darwin" ]]; then
     sed -i '' "s/^JWT_SECRET=$/JWT_SECRET=${JWT_VAL}/" .env
     sed -i '' "s/^SIGNED_URL_SECRET=$/SIGNED_URL_SECRET=${URL_VAL}/" .env
+    sed -i '' "s|postgresql+psycopg://postgres@|postgresql+psycopg://${PG_USER}@|" .env
   else
     sed -i "s/^JWT_SECRET=$/JWT_SECRET=${JWT_VAL}/" .env
     sed -i "s/^SIGNED_URL_SECRET=$/SIGNED_URL_SECRET=${URL_VAL}/" .env
+    sed -i "s|postgresql+psycopg://postgres@|postgresql+psycopg://${PG_USER}@|" .env
   fi
+fi
+
+# 2. Ensure local gramsetu database & pgvector extension exist
+if command -v psql >/dev/null 2>&1; then
+  createdb gramsetu 2>/dev/null || true
+  psql -d gramsetu -c 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS "uuid-ossp";' >/dev/null 2>&1 || true
 fi
 
 # 2. Ensure backend venv & dependencies
@@ -56,7 +65,7 @@ echo "Applying database migrations..."
 SCHEME_COUNT="$(psql -d gramsetu -tAc "SELECT COUNT(*) FROM schemes;" 2>/dev/null || echo "0")"
 if [[ "${1:-}" == "--seed" || "$SCHEME_COUNT" == "0" ]]; then
   echo "Seeding demonstration data..."
-  (cd backend && .venv/bin/python -m scripts.seed_demo)
+  (cd backend && .venv/bin/python -m scripts.seed_demo && .venv/bin/python -m scripts.seed_crop_advisories)
 fi
 
 # 6. Start backend & frontend on localhost
