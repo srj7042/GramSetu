@@ -40,6 +40,28 @@ export default function CropAssistantPage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingRetry, setPendingRetry] = useState<{ crop: string; file: File } | null>(null);
 
+  function cropName(code: string) {
+    const found = crops.find((c) => c.code.toLowerCase() === code.toLowerCase());
+    return found?.name_translations?.[lang] || found?.name_translations?.en || code;
+  }
+
+  function statusLabel(status: string) {
+    return t(`status_${status}`, status.replace(/_/g, " "));
+  }
+
+  function observationLabel(label: string) {
+    if (label.toLowerCase() === "healthy") return t("label_healthy", "Healthy");
+    if (label.toLowerCase() === "diseased") return t("label_diseased", "Diseased");
+    return label;
+  }
+
+  function localizedWarning(item: DiagnosisItem) {
+    const key = `warning_${item.status}`;
+    const translated = t(key, "");
+    if (translated) return translated;
+    return item.uncertainty_warning;
+  }
+
   async function loadData() {
     apiFetch<CropItem[]>("/api/v1/crops")
       .then((c) => {
@@ -184,12 +206,12 @@ export default function CropAssistantPage() {
                   />
                 )}
                 <div className="min-w-0">
-                  <h2 className="font-extrabold text-base text-[#14452B] capitalize">
-                    {latest.crop_code} — {latest.status.replace(/_/g, " ")}
+                  <h2 className="font-extrabold text-base text-[#14452B]">
+                    {cropName(latest.crop_code)} — {statusLabel(latest.status)}
                   </h2>
                   <div className="text-xs text-[#46544B] tabular-nums">
                     {new Date(latest.created_at).toLocaleString()}
-                    {latest.model_version ? ` • Model v${latest.model_version}` : ""}
+                    {latest.model_version ? ` • ${t("model_label", "Model")} v${latest.model_version}` : ""}
                   </div>
                 </div>
               </div>
@@ -202,7 +224,7 @@ export default function CropAssistantPage() {
 
             {latest.predicted_label && (
               <div className="text-base font-extrabold text-[#18211B]">
-                Observation: {latest.predicted_label}
+                {t("observation_label", "Observation")}: {observationLabel(latest.predicted_label)}
               </div>
             )}
 
@@ -214,10 +236,10 @@ export default function CropAssistantPage() {
                   </span>
                 )}
                 <span className="px-2 py-0.5 rounded bg-[#F9F7F1] border border-[#D4CEC0]">
-                  Focus: {latest.quality_checks.focus_ok ? "OK" : "Low"}
+                  {t("focus_label", "Focus")}: {latest.quality_checks.focus_ok ? t("status_ok", "OK") : t("status_low", "Low")}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-[#F9F7F1] border border-[#D4CEC0]">
-                  Lighting: {latest.quality_checks.lighting_ok ? "OK" : "Check"}
+                  {t("lighting_label", "Lighting")}: {latest.quality_checks.lighting_ok ? t("status_ok", "OK") : t("status_check", "Check")}
                 </span>
               </div>
             )}
@@ -225,7 +247,7 @@ export default function CropAssistantPage() {
             {latest.uncertainty_warning && (
               <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[#FEF3C7] border border-[#D97706] text-[#18211B] text-sm font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
-                <span>{latest.uncertainty_warning}</span>
+                <span>{localizedWarning(latest)}</span>
               </div>
             )}
 
@@ -233,7 +255,7 @@ export default function CropAssistantPage() {
               <div className="p-3.5 rounded-lg bg-[#E3F1E8] border border-[#14452B] space-y-2">
                 <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#14452B]">
                   <ShieldCheck className="w-4 h-4 shrink-0" />
-                  <span>Precautions &amp; Verified Advisories ({latest.crop_code})</span>
+                  <span>{t("precautions_title", "Precautions & Verified Advisories")} ({cropName(latest.crop_code)})</span>
                 </div>
                 <div className="space-y-2">
                   {latest.citations.map((cit, i) => (
@@ -248,7 +270,7 @@ export default function CropAssistantPage() {
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-[#14452B] underline shrink-0"
                           >
-                            <span>Source</span>
+                            <span>{t("source_link", "Source")}</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         )}
@@ -261,21 +283,21 @@ export default function CropAssistantPage() {
                   className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#14452B] underline pt-1"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Ask GramSetu Saathi for guidance in Hindi / Marathi / English</span>
+                  <span>{t("ask_saathi_crop", "Ask GramSetu Saathi for guidance in Hindi / Marathi / English")}</span>
                 </Link>
               </div>
             )}
 
             <div className="pt-3 border-t border-[#EFECE3] space-y-2">
               <label htmlFor="esc-notes" className="block text-xs font-bold text-[#46544B]">
-                Escalate to Agricultural Expert
+                {t("escalate_expert", "Escalate to Agricultural Expert")}
               </label>
               <textarea
                 id="esc-notes"
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Describe symptoms (e.g. yellow stripes on lower leaves)..."
+                placeholder={t("escalate_placeholder", "Describe symptoms (e.g. yellow stripes on lower leaves)...")}
                 className="w-full px-3 py-2 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-sm"
               />
               <button
@@ -284,9 +306,9 @@ export default function CropAssistantPage() {
                 className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#D97706] text-[#18211B] text-sm font-extrabold inline-flex items-center gap-2"
               >
                 <Send className="w-4 h-4" />
-                <span>Send to Expert</span>
+                <span>{t("send_expert", "Send to Expert")}</span>
               </button>
-              {escalatedMsg && <div className="text-xs text-[#14452B] font-extrabold">{escalatedMsg}</div>}
+              {escalatedMsg && <div className="text-xs text-[#14452B] font-extrabold">{t("escalate_success", escalatedMsg)}</div>}
             </div>
           </section>
         )}
@@ -321,9 +343,9 @@ export default function CropAssistantPage() {
                     />
                   )}
                   <div className="min-w-0 flex-1">
-                    <div className="font-bold text-sm capitalize text-[#18211B] flex items-center justify-between gap-2">
+                    <div className="font-bold text-sm text-[#18211B] flex items-center justify-between gap-2">
                       <span>
-                        {item.crop_code} — {item.status.replace(/_/g, " ")}
+                        {cropName(item.crop_code)} — {statusLabel(item.status)}
                       </span>
                       {item.confidence !== null && (
                         <span className="text-xs font-extrabold text-[#14452B] tabular-nums">
@@ -332,7 +354,7 @@ export default function CropAssistantPage() {
                       )}
                     </div>
                     <div className="text-xs text-[#46544B] truncate">
-                      {item.predicted_label || item.uncertainty_warning}
+                      {item.predicted_label ? observationLabel(item.predicted_label) : localizedWarning(item)}
                     </div>
                   </div>
                 </button>
