@@ -8,6 +8,7 @@ from app.modules.authentication.router import router as auth_router
 from app.modules.crops.router import router as crops_router
 from app.modules.farmers.router import router as farmers_router
 from app.modules.farms.router import router as farms_router
+from app.modules.schemes.router import router as schemes_router
 
 settings = get_settings()
 
@@ -39,3 +40,4 @@ app.include_router(auth_router, prefix=API_PREFIX, dependencies=[Depends(rate_li
 app.include_router(farmers_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
 app.include_router(farms_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
 app.include_router(crops_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
+app.include_router(schemes_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
