@@ -47,7 +47,7 @@ const STATUS_BADGE: Record<string, { label: string; cls: string; icon: typeof Ch
 };
 
 export default function SchemesPage() {
-  const { lang } = useApp();
+  const { lang, t } = useApp();
   const [schemes, setSchemes] = useState<SchemeSummary[]>([]);
   const [eligMap, setEligMap] = useState<Record<string, EligibilityResult>>({});
   const [levelFilter, setLevelFilter] = useState<"all" | "central" | "state">("all");
@@ -83,13 +83,13 @@ export default function SchemesPage() {
   const filtered = schemes.filter((s) => (levelFilter === "all" ? true : s.level === levelFilter));
 
   return (
-    <MobileShell title="Yojana Mitra" subtitle="Verified Government Schemes">
+    <MobileShell title={t("schemes", "Yojana Mitra")} subtitle={t("cap_yojana_title", "Verified Government Schemes")}>
       <div className="space-y-4">
         <div className="bg-[#D97706] text-[#18211B] rounded-xl border-2 border-[#B45309] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="font-extrabold text-lg">Deterministic Scheme Check</h1>
+            <h1 className="font-extrabold text-lg">{t("schemes", "Yojana Mitra")}</h1>
             <p className="text-xs font-semibold text-[#2A1D06]">
-              Expired &amp; unverified schemes are excluded by default.
+              {t("deterministic_note", "Expired & unverified schemes are excluded by default.")}
             </p>
           </div>
           <button
@@ -99,7 +99,7 @@ export default function SchemesPage() {
             className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] text-sm font-extrabold flex items-center justify-center gap-2 shrink-0"
           >
             <RefreshCw className={`w-4 h-4 ${matching ? "animate-spin" : ""}`} />
-            <span>{matching ? "Checking..." : "Check My Eligibility"}</span>
+            <span>{matching ? t("checking", "Checking...") : t("check_eligibility", "Check My Eligibility")}</span>
           </button>
         </div>
 
@@ -115,7 +115,7 @@ export default function SchemesPage() {
                   : "bg-white text-[#46544B] border-[#D4CEC0]"
               }`}
             >
-              {lvl}
+              {t(`filter_${lvl}`, lvl)}
             </button>
           ))}
         </div>

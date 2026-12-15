@@ -85,9 +85,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshUser]);
 
-  const setLang = useCallback((code: string) => {
-    setLangState(code);
-  }, []);
+  const setLang = useCallback(
+    (code: string) => {
+      setLangState(code);
+      if (typeof document !== "undefined") {
+        document.documentElement.lang = code;
+      }
+      if (user?.farmer_profile_id) {
+        apiFetch("/api/v1/farmers/me", {
+          method: "PUT",
+          body: JSON.stringify({ preferred_language: code }),
+        }).catch(() => undefined);
+      }
+    },
+    [user?.farmer_profile_id]
+  );
 
   const t = useCallback(
     (key: string, fallback?: string) => {

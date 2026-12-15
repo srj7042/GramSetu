@@ -19,7 +19,7 @@ interface ProfileData {
 }
 
 export default function ProfilePage() {
-  const { user, setLang, logout, refreshUser } = useApp();
+  const { user, setLang, logout, refreshUser, t } = useApp();
   const [form, setForm] = useState<ProfileData | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <MobileShell title="Farmer Profile">
+    <MobileShell title={t("profile", "Farmer Profile")}>
       <div className="space-y-4">
         {user?.role === "admin" && (
           <div className="bg-[#E6F2EB] border border-[#C6DFD0] rounded-2xl p-4 flex items-center justify-between">
@@ -163,7 +163,7 @@ export default function ProfilePage() {
               type="submit"
               className="w-full py-3 rounded-xl bg-[#1F5E3B] text-white font-semibold"
             >
-              Save Profile
+              {t("save_profile", "Save Profile")}
             </button>
           </form>
         ) : (
@@ -178,7 +178,7 @@ export default function ProfilePage() {
           className="w-full py-3 rounded-xl border border-red-200 bg-white text-red-700 font-semibold flex items-center justify-center gap-2"
         >
           <LogOut className="w-4 h-4" />
-          <span>Sign Out</span>
+          <span>{t("sign_out", "Sign Out")}</span>
         </button>
       </div>
     </MobileShell>

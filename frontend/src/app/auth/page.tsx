@@ -89,17 +89,17 @@ function AuthFormInner() {
             className="inline-flex items-center gap-1 text-xs font-bold text-[#F9F7F1] bg-[#1D5A39] px-3 py-2 rounded-lg border border-[#3B7053]"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Home</span>
+            <span>{t("home", "Home")}</span>
           </Link>
         </div>
       </header>
 
       <main className="flex-1 px-4 py-6">
         <div className="max-w-md mx-auto space-y-5">
-          <section aria-label="Language selection" className="bg-white rounded-xl border-2 border-[#D4CEC0] p-4 space-y-2">
+          <section aria-label={t("language_label", "Language")} className="bg-white rounded-xl border-2 border-[#D4CEC0] p-4 space-y-2">
             <label htmlFor="auth-language" className="flex items-center gap-2 text-sm font-bold text-[#14452B]">
               <Languages className="w-4 h-4" />
-              <span>Language / भाषा / भाषा निवडा</span>
+              <span>{t("language_label", "Language")} / भाषा</span>
             </label>
             <select
               id="auth-language"
@@ -131,7 +131,7 @@ function AuthFormInner() {
                   mode === "login" ? "bg-[#14452B] text-[#F9F7F1]" : "text-[#46544B]"
                 }`}
               >
-                Sign In
+                {t("sign_in", "Sign In")}
               </button>
               <button
                 type="button"
@@ -140,7 +140,7 @@ function AuthFormInner() {
                   mode === "register" ? "bg-[#14452B] text-[#F9F7F1]" : "text-[#46544B]"
                 }`}
               >
-                Sign Up
+                {t("sign_up_short", "Sign Up")}
               </button>
             </div>
 
@@ -148,7 +148,7 @@ function AuthFormInner() {
               {mode === "register" && (
                 <div>
                   <label htmlFor="full-name" className="block text-sm font-bold mb-1">
-                    Full Name
+                    {t("full_name", "Full Name")}
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
@@ -158,7 +158,7 @@ function AuthFormInner() {
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Sunita Devi"
+                      placeholder="Sunita Devi"
                       className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base"
                     />
                   </div>
@@ -167,7 +167,9 @@ function AuthFormInner() {
 
               <div>
                 <label htmlFor="identifier" className="block text-sm font-bold mb-1">
-                  {mode === "register" ? "Mobile Number (10 digits)" : "Mobile Number or Email"}
+                  {mode === "register"
+                    ? t("mobile_number", "Mobile Number (10 digits)")
+                    : t("mobile_or_email", "Mobile Number or Email")}
                 </label>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
@@ -185,7 +187,7 @@ function AuthFormInner() {
 
               <div>
                 <label htmlFor="password" className="block text-sm font-bold mb-1">
-                  Password
+                  {t("password", "Password")}
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
@@ -196,7 +198,7 @@ function AuthFormInner() {
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
+                    placeholder="••••••••"
                     className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base"
                   />
                 </div>
@@ -218,10 +220,10 @@ function AuthFormInner() {
               >
                 <span>
                   {submitting
-                    ? "Please wait..."
+                    ? t("please_wait", "Please wait...")
                     : mode === "register"
-                    ? "Create Farmer Account"
-                    : "Sign In to Dashboard"}
+                    ? t("create_account", "Create Farmer Account")
+                    : t("sign_in_dashboard", "Sign In to Dashboard")}
                 </span>
                 <ArrowRight className="w-5 h-5" />
               </button>

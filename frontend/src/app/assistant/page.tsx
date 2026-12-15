@@ -28,7 +28,7 @@ interface VoiceStatus {
 }
 
 export default function AssistantPage() {
-  const { lang } = useApp();
+  const { lang, t } = useApp();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -113,7 +113,7 @@ export default function AssistantPage() {
   }
 
   return (
-    <MobileShell title="GramSetu Saathi" subtitle="Multilingual Voice & Text Assistant">
+    <MobileShell title={t("assistant", "GramSetu Saathi")} subtitle={t("cap_saathi_tag", "HI • MR • EN")}>
       <div className="space-y-4">
         {voiceStatus && (
           <div className="text-xs font-semibold bg-[#EFECE3] border border-[#D4CEC0] rounded-lg px-3.5 py-2 text-[#18211B]">
@@ -124,7 +124,10 @@ export default function AssistantPage() {
         <div className="space-y-3 min-h-[45vh]">
           {messages.length === 0 && (
             <div className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 text-sm text-[#46544B] max-w-[68ch]">
-              Ask in Hindi, Marathi, or English about government schemes (PM-KISAN, PMFBY) or crop advisories (wheat rust, rice blast).
+              {t(
+                "saathi_empty",
+                "Ask in Hindi, Marathi, or English about government schemes (PM-KISAN, PMFBY) or crop advisories (wheat rust, rice blast)."
+              )}
             </div>
           )}
 
@@ -146,14 +149,14 @@ export default function AssistantPage() {
                     className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#14452B]"
                   >
                     <Volume2 className="w-4 h-4" />
-                    <span>Listen</span>
+                    <span>{t("listen", "Listen")}</span>
                   </button>
                   {m.intent && <span className="text-[11px] font-semibold text-[#46544B]">Intent: {m.intent}</span>}
                 </div>
               )}
               {m.citations?.length > 0 && (
                 <div className="pt-2 border-t border-[#EFECE3] text-xs space-y-1 text-[#46544B]">
-                  <div className="font-extrabold text-[#18211B]">Verified Sources:</div>
+                  <div className="font-extrabold text-[#18211B]">{t("verified_sources", "Verified Sources:")}</div>
                   {m.citations.map((c, idx) => (
                     <div key={idx}>
                       • {c.organization} — {c.title}
@@ -181,7 +184,7 @@ export default function AssistantPage() {
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask GramSetu Saathi..."
+            placeholder={t("ask_saathi_placeholder", "Ask GramSetu Saathi...")}
             className="flex-1 bg-transparent px-2 py-2 text-sm outline-none"
           />
           <button

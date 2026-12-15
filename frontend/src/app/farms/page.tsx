@@ -32,7 +32,7 @@ interface FarmItem {
 }
 
 export default function FarmsPage() {
-  const { lang } = useApp();
+  const { lang, t } = useApp();
   const [farms, setFarms] = useState<FarmItem[]>([]);
   const [catalog, setCatalog] = useState<CropCatalogItem[]>([]);
   const [name, setName] = useState("");
@@ -105,10 +105,10 @@ export default function FarmsPage() {
   }
 
   return (
-    <MobileShell title="My Farms & Crops">
+    <MobileShell title={t("farms", "My Farms")}>
       <div className="space-y-5">
         <form onSubmit={handleAddFarm} className="bg-white rounded-2xl border border-[#E0DDD2] p-4 space-y-3">
-          <h2 className="font-bold text-base">Register a New Farm Plot</h2>
+          <h2 className="font-bold text-base">{t("register_farm", "Register a New Farm Plot")}</h2>
           <div className="grid grid-cols-2 gap-3">
             <input
               type="text"
@@ -154,7 +154,7 @@ export default function FarmsPage() {
             className="w-full py-3 rounded-xl bg-[#1F5E3B] text-white font-semibold text-sm flex items-center justify-center gap-2"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Farm</span>
+            <span>{t("add_farm", "Add Farm")}</span>
           </button>
         </form>
 
@@ -182,7 +182,7 @@ export default function FarmsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="text-xs font-semibold text-[#526056]">Active Crops</div>
+                <div className="text-xs font-semibold text-[#526056]">{t("active_crops", "Active Crops")}</div>
                 {farm.crops.length === 0 ? (
                   <p className="text-xs text-[#526056]">No crops added yet.</p>
                 ) : (
@@ -232,7 +232,7 @@ export default function FarmsPage() {
                   onClick={() => handleAddCrop(farm.id)}
                   className="px-4 py-2 rounded-xl bg-[#1F5E3B] text-white text-sm font-semibold"
                 >
-                  Add Crop
+                  {t("add_crop", "Add Crop")}
                 </button>
               </div>
             </div>

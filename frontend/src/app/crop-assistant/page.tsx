@@ -27,7 +27,7 @@ interface DiagnosisItem {
 }
 
 export default function CropAssistantPage() {
-  const { lang, isOnline } = useApp();
+  const { lang, t, isOnline } = useApp();
   const [crops, setCrops] = useState<CropItem[]>([]);
   const [selectedCrop, setSelectedCrop] = useState("wheat");
   const [file, setFile] = useState<File | null>(null);
@@ -101,13 +101,13 @@ export default function CropAssistantPage() {
   }
 
   return (
-    <MobileShell title="Smart Krishi" subtitle="Crop Photo Check & Expert Escalation">
+    <MobileShell title={t("crop_ai", "Smart Krishi")} subtitle={t("crop_image_check", "Crop Image Check")}>
       <div className="space-y-5">
         <form onSubmit={handleAnalyze} className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 space-y-4">
-          <h1 className="font-extrabold text-lg text-[#14452B]">Crop Image Check</h1>
+          <h1 className="font-extrabold text-lg text-[#14452B]">{t("crop_image_check", "Crop Image Check")}</h1>
           <div>
             <label htmlFor="crop-select" className="block text-sm font-bold mb-1">
-              Select Crop
+              {t("select_crop", "Select Crop")}
             </label>
             <select
               id="crop-select"
@@ -125,7 +125,7 @@ export default function CropAssistantPage() {
 
           <div>
             <label htmlFor="crop-file" className="block text-sm font-bold mb-1">
-              Upload or Capture Leaf Photo (JPEG/PNG/WebP)
+              {t("upload_photo", "Upload or Capture Leaf Photo (JPEG/PNG/WebP)")}
             </label>
             <input
               id="crop-file"
@@ -143,7 +143,7 @@ export default function CropAssistantPage() {
             className="w-full min-h-[48px] py-3.5 rounded-xl bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] font-extrabold flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <Camera className="w-5 h-5" />
-            <span>{submitting ? "Checking image..." : "Analyze Crop Photo"}</span>
+            <span>{submitting ? t("checking", "Checking...") : t("analyze_photo", "Analyze Crop Photo")}</span>
           </button>
         </form>
 
