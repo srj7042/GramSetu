@@ -40,10 +40,12 @@ export default function CropAssistantPage() {
   const [pendingRetry, setPendingRetry] = useState<{ crop: string; file: File } | null>(null);
 
   async function loadData() {
-    apiFetch<CropItem[]>("/api/v1/crops").then((c) => {
-      setCrops(c);
-      if (c.length && !c.some((x) => x.code === selectedCrop)) setSelectedCrop(c[0].code);
-    }).catch(() => undefined);
+    apiFetch<CropItem[]>("/api/v1/crops")
+      .then((c) => {
+        setCrops(c);
+        if (c.length && !c.some((x) => x.code === selectedCrop)) setSelectedCrop(c[0].code);
+      })
+      .catch(() => undefined);
     apiFetch<DiagnosisItem[]>("/api/v1/crop-intelligence/history").then(setHistory).catch(() => undefined);
   }
 
@@ -99,16 +101,19 @@ export default function CropAssistantPage() {
   }
 
   return (
-    <MobileShell title="Smart Krishi">
+    <MobileShell title="Smart Krishi" subtitle="Crop Photo Check & Expert Escalation">
       <div className="space-y-5">
-        <form onSubmit={handleAnalyze} className="bg-white rounded-2xl border border-[#E0DDD2] p-5 space-y-4">
-          <h1 className="font-bold text-lg text-[#1C241E]">Crop Image Check</h1>
+        <form onSubmit={handleAnalyze} className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 space-y-4">
+          <h1 className="font-extrabold text-lg text-[#14452B]">Crop Image Check</h1>
           <div>
-            <label className="block text-sm font-medium mb-1">Select Crop</label>
+            <label htmlFor="crop-select" className="block text-sm font-bold mb-1">
+              Select Crop
+            </label>
             <select
+              id="crop-select"
               value={selectedCrop}
               onChange={(e) => setSelectedCrop(e.target.value)}
-              className="w-full px-3.5 py-3 rounded-xl border border-[#E0DDD2] bg-[#FAF8F3]"
+              className="w-full px-3.5 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] font-semibold"
             >
               {crops.map((c) => (
                 <option key={c.id} value={c.code}>
@@ -119,20 +124,23 @@ export default function CropAssistantPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Upload or Capture Leaf Photo (JPEG/PNG/WebP)</label>
+            <label htmlFor="crop-file" className="block text-sm font-bold mb-1">
+              Upload or Capture Leaf Photo (JPEG/PNG/WebP)
+            </label>
             <input
+              id="crop-file"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               capture="environment"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
-              className="w-full text-sm file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:bg-[#E6F2EB] file:text-[#1F5E3B] file:font-semibold"
+              className="w-full text-sm file:mr-3 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:bg-[#14452B] file:text-[#F9F7F1] file:font-bold"
             />
           </div>
 
           <button
             type="submit"
             disabled={!file || submitting}
-            className="w-full py-3.5 rounded-xl bg-[#1F5E3B] text-white font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+            className="w-full min-h-[48px] py-3.5 rounded-xl bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] font-extrabold flex items-center justify-center gap-2 disabled:opacity-60"
           >
             <Camera className="w-5 h-5" />
             <span>{submitting ? "Checking image..." : "Analyze Crop Photo"}</span>
@@ -140,16 +148,16 @@ export default function CropAssistantPage() {
         </form>
 
         {pendingRetry && (
-          <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm text-amber-950">
-              <WifiOff className="w-4 h-4 shrink-0" />
+          <div className="bg-[#FEF3C7] border-2 border-[#D97706] rounded-xl p-4 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#18211B]">
+              <WifiOff className="w-4 h-4 shrink-0 text-[#B45309]" />
               <span>Upload queued ({pendingRetry.file.name}).</span>
             </div>
             <button
               type="button"
               disabled={!isOnline}
               onClick={() => submitImage(pendingRetry.crop, pendingRetry.file)}
-              className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold flex items-center gap-1 disabled:opacity-50"
+              className="px-3 py-2 rounded-lg bg-[#14452B] text-[#F9F7F1] text-xs font-extrabold flex items-center gap-1 disabled:opacity-50"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Retry</span>
@@ -157,73 +165,80 @@ export default function CropAssistantPage() {
           </div>
         )}
 
-        {error && <div className="text-sm text-red-700 bg-red-50 border border-red-200 p-3 rounded-xl">{error}</div>}
+        {error && (
+          <div role="alert" className="text-sm font-semibold text-red-900 bg-red-50 border border-red-300 p-3 rounded-lg">
+            {error}
+          </div>
+        )}
 
         {latest && (
-          <section className="bg-white rounded-2xl border border-[#E0DDD2] p-5 space-y-3">
+          <section className="bg-white rounded-xl border-2 border-[#14452B] p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-base">Result: {latest.status.replace(/_/g, " ")}</h2>
+              <h2 className="font-extrabold text-base text-[#14452B]">
+                Result: {latest.status.replace(/_/g, " ")}
+              </h2>
               {latest.confidence !== null && (
-                <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#E6F2EB] text-[#1F5E3B]">
+                <span className="text-xs font-extrabold px-2.5 py-1 rounded bg-[#E3F1E8] text-[#14452B] border border-[#14452B] tabular-nums">
                   {(latest.confidence * 100).toFixed(1)}%
                 </span>
               )}
             </div>
 
             {latest.predicted_label && (
-              <div className="text-base font-semibold text-[#1C241E]">
+              <div className="text-base font-extrabold text-[#18211B]">
                 Observation: {latest.predicted_label}
               </div>
             )}
 
             {latest.uncertainty_warning && (
-              <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-sm">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[#FEF3C7] border border-[#D97706] text-[#18211B] text-sm font-semibold">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
                 <span>{latest.uncertainty_warning}</span>
               </div>
             )}
 
-            <div className="pt-2 border-t border-[#E0DDD2] space-y-2">
-              <label className="block text-xs font-semibold text-[#526056]">
+            <div className="pt-3 border-t border-[#EFECE3] space-y-2">
+              <label htmlFor="esc-notes" className="block text-xs font-bold text-[#46544B]">
                 Escalate to Agricultural Expert
               </label>
               <textarea
+                id="esc-notes"
                 rows={2}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Describe symptoms (e.g. yellow stripes on lower leaves)..."
-                className="w-full px-3 py-2 rounded-xl border border-[#E0DDD2] bg-[#FAF8F3] text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-sm"
               />
               <button
                 type="button"
                 onClick={() => handleEscalate(latest.id)}
-                className="px-4 py-2.5 rounded-xl bg-amber-700 text-white text-sm font-semibold inline-flex items-center gap-2"
+                className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#D97706] text-[#18211B] text-sm font-extrabold inline-flex items-center gap-2"
               >
                 <Send className="w-4 h-4" />
                 <span>Send to Expert</span>
               </button>
-              {escalatedMsg && <div className="text-xs text-[#1F5E3B] font-semibold">{escalatedMsg}</div>}
+              {escalatedMsg && <div className="text-xs text-[#14452B] font-extrabold">{escalatedMsg}</div>}
             </div>
           </section>
         )}
 
         {history.length > 0 && (
           <section className="space-y-2.5">
-            <h2 className="font-bold text-base">Recent Checks</h2>
+            <h2 className="font-extrabold text-base text-[#18211B]">Recent Checks</h2>
             {history.map((item) => (
-              <div key={item.id} className="bg-white rounded-2xl border border-[#E0DDD2] p-3.5 flex items-center gap-3">
+              <div key={item.id} className="bg-white rounded-xl border border-[#D4CEC0] p-3.5 flex items-center gap-3">
                 {item.thumbnail_url && (
                   <img
                     src={item.thumbnail_url}
                     alt={item.crop_code}
-                    className="w-14 h-14 rounded-xl object-cover border border-[#E0DDD2] shrink-0"
+                    className="w-14 h-14 rounded-lg object-cover border border-[#D4CEC0] shrink-0"
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-sm capitalize">
+                  <div className="font-bold text-sm capitalize text-[#18211B]">
                     {item.crop_code} — {item.status.replace(/_/g, " ")}
                   </div>
-                  <div className="text-xs text-[#526056] truncate">
+                  <div className="text-xs text-[#46544B] truncate">
                     {item.predicted_label || item.uncertainty_warning}
                   </div>
                 </div>

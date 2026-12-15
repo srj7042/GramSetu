@@ -67,141 +67,163 @@ export default function WelcomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] flex flex-col items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center space-y-2">
-          <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1F5E3B] text-white shadow-sm">
-            <Sprout className="w-9 h-9" />
+    <div className="min-h-screen bg-[#F9F7F1] text-[#18211B] flex flex-col">
+      {/* Top Forest Shell */}
+      <header className="bg-[#14452B] text-[#F9F7F1] px-4 py-6 border-b-2 border-[#0F3521]">
+        <div className="max-w-md mx-auto flex items-center gap-3.5">
+          <div className="h-12 w-12 rounded-xl bg-[#D97706] text-[#18211B] flex items-center justify-center shrink-0">
+            <Sprout className="w-7 h-7" />
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-[#1F5E3B]">GramSetu</h1>
-          <p className="text-base text-[#526056]">
-            {t("tagline", "Your Farm. Your Benefits. Your Language.")}
-          </p>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight">GramSetu</h1>
+            <p className="text-sm text-[#D5E6DC]">
+              {t("tagline", "Your Farm. Your Benefits. Your Language.")}
+            </p>
+          </div>
         </div>
+      </header>
 
-        {/* Dynamic Language Selection from DB */}
-        <section className="bg-white rounded-2xl border border-[#E0DDD2] p-4 space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#1C241E]">
-            <Languages className="w-4 h-4 text-[#1F5E3B]" />
-            <span>{t("welcome_title", "Choose your language")}</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {(languages.length
-              ? languages
-              : [
-                  { code: "hi", name_native: "हिन्दी", name_english: "Hindi" },
-                  { code: "en", name_native: "English", name_english: "English" },
-                  { code: "mr", name_native: "मराठी", name_english: "Marathi" },
-                ]
-            ).map((l) => (
+      {/* Directional Signpost Band */}
+      <div className="bg-[#D97706] text-[#18211B] px-4 py-3 border-b border-[#B45309]">
+        <div className="max-w-md mx-auto flex items-center justify-between gap-2 text-sm font-extrabold">
+          <span>{t("welcome_title", "Choose your language & sign in")}</span>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+        </div>
+      </div>
+
+      <main className="flex-1 px-4 py-6">
+        <div className="max-w-md mx-auto space-y-5">
+          {/* Dynamic Language Selector */}
+          <section aria-label="Language selection" className="space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#14452B]">
+              <Languages className="w-4 h-4" />
+              <span>Language / भाषा / भाषा निवडा</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              {(languages.length
+                ? languages
+                : [
+                    { code: "hi", name_native: "हिन्दी", name_english: "Hindi" },
+                    { code: "mr", name_native: "मराठी", name_english: "Marathi" },
+                    { code: "en", name_native: "English", name_english: "English" },
+                  ]
+              ).map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => setLang(l.code)}
+                  className={`min-h-[56px] py-2.5 px-2 rounded-xl border-2 text-center font-bold transition-colors ${
+                    lang === l.code
+                      ? "bg-[#14452B] text-[#F9F7F1] border-[#14452B]"
+                      : "bg-white text-[#18211B] border-[#D4CEC0] hover:border-[#14452B]"
+                  }`}
+                >
+                  <div className="text-base leading-snug">{l.name_native}</div>
+                  <div className="text-[11px] opacity-80">{l.name_english}</div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Sign In / Register Panel */}
+          <section className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 space-y-4">
+            <div className="grid grid-cols-2 gap-2 bg-[#EFECE3] p-1 rounded-lg">
               <button
-                key={l.code}
                 type="button"
-                onClick={() => setLang(l.code)}
-                className={`py-3 px-2 rounded-xl border text-center font-semibold transition-colors ${
-                  lang === l.code
-                    ? "bg-[#1F5E3B] text-white border-[#1F5E3B]"
-                    : "bg-[#FAF8F3] text-[#1C241E] border-[#E0DDD2] hover:bg-[#E6F2EB]"
+                onClick={() => setMode("login")}
+                className={`py-2.5 rounded-md text-sm font-bold ${
+                  mode === "login" ? "bg-[#14452B] text-[#F9F7F1]" : "text-[#46544B]"
                 }`}
               >
-                <div className="text-base">{l.name_native}</div>
-                <div className="text-[11px] opacity-80">{l.name_english}</div>
+                Sign In
               </button>
-            ))}
-          </div>
-        </section>
+              <button
+                type="button"
+                onClick={() => setMode("register")}
+                className={`py-2.5 rounded-md text-sm font-bold ${
+                  mode === "register" ? "bg-[#14452B] text-[#F9F7F1]" : "text-[#46544B]"
+                }`}
+              >
+                New Farmer
+              </button>
+            </div>
 
-        {/* Auth Form */}
-        <section className="bg-white rounded-2xl border border-[#E0DDD2] p-5 space-y-4">
-          <div className="grid grid-cols-2 gap-2 bg-[#F2EFE6] p-1 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setMode("login")}
-              className={`py-2.5 rounded-lg text-sm font-semibold ${
-                mode === "login" ? "bg-white text-[#1F5E3B] shadow-sm" : "text-[#526056]"
-              }`}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("register")}
-              className={`py-2.5 rounded-lg text-sm font-semibold ${
-                mode === "register" ? "bg-white text-[#1F5E3B] shadow-sm" : "text-[#526056]"
-              }`}
-            >
-              New Farmer
-            </button>
-          </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === "register" && (
+                <div>
+                  <label htmlFor="full-name" className="block text-sm font-bold mb-1">
+                    Full Name
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
+                    <input
+                      id="full-name"
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="e.g. Sunita Devi"
+                      className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base"
+                    />
+                  </div>
+                </div>
+              )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === "register" && (
               <div>
-                <label className="block text-sm font-medium mb-1">Full Name</label>
+                <label htmlFor="identifier" className="block text-sm font-bold mb-1">
+                  {mode === "register" ? "Mobile Number (10 digits)" : "Mobile Number or Email"}
+                </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#526056] absolute left-3.5 top-3.5" />
+                  <Phone className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
                   <input
+                    id="identifier"
                     type="text"
                     required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Sunita Devi"
-                    className="w-full pl-10 pr-3 py-3 rounded-xl border border-[#E0DDD2] bg-[#FAF8F3] text-base"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="9999900001"
+                    className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base tabular-nums"
                   />
                 </div>
               </div>
-            )}
 
-            <div>
-              <label className="block text-sm font-medium mb-1">
-                {mode === "register" ? "Mobile Number (10 digits)" : "Mobile Number or Email"}
-              </label>
-              <div className="relative">
-                <Phone className="w-4 h-4 text-[#526056] absolute left-3.5 top-3.5" />
-                <input
-                  type="text"
-                  required
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="9876543210"
-                  className="w-full pl-10 pr-3 py-3 rounded-xl border border-[#E0DDD2] bg-[#FAF8F3] text-base"
-                />
+              <div>
+                <label htmlFor="password" className="block text-sm font-bold mb-1">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
+                  <input
+                    id="password"
+                    type="password"
+                    required
+                    minLength={8}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base"
+                  />
+                </div>
               </div>
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium mb-1">Password</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#526056] absolute left-3.5 top-3.5" />
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 8 characters"
-                  className="w-full pl-10 pr-3 py-3 rounded-xl border border-[#E0DDD2] bg-[#FAF8F3] text-base"
-                />
-              </div>
-            </div>
+              {error && (
+                <div role="alert" className="rounded-lg bg-red-50 border border-red-300 text-red-900 px-3.5 py-2.5 text-sm font-semibold">
+                  {error}
+                </div>
+              )}
 
-            {error && (
-              <div className="rounded-xl bg-red-50 border border-red-200 text-red-800 px-3 py-2.5 text-sm">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 px-4 rounded-xl bg-[#1F5E3B] hover:bg-[#17492D] text-white font-semibold text-base flex items-center justify-center gap-2 disabled:opacity-60"
-            >
-              <span>{submitting ? "Please wait..." : t("continue_btn", "Continue")}</span>
-              <ArrowRight className="w-5 h-5" />
-            </button>
-          </form>
-        </section>
-      </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] font-extrabold text-base flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <span>{submitting ? "Please wait..." : t("continue_btn", "Continue")}</span>
+                <ArrowRight className="w-5 h-5" />
+              </button>
+            </form>
+          </section>
+        </div>
+      </main>
     </div>
   );
 }

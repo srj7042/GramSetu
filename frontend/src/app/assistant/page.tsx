@@ -113,17 +113,17 @@ export default function AssistantPage() {
   }
 
   return (
-    <MobileShell title="GramSetu Saathi">
+    <MobileShell title="GramSetu Saathi" subtitle="Multilingual Voice & Text Assistant">
       <div className="space-y-4">
         {voiceStatus && (
-          <div className="text-xs bg-white border border-[#E0DDD2] rounded-xl px-3.5 py-2 text-[#526056]">
-            Voice Mode: <strong>{voiceStatus.active_provider.replace(/_/g, " ")}</strong> — {voiceStatus.message}
+          <div className="text-xs font-semibold bg-[#EFECE3] border border-[#D4CEC0] rounded-lg px-3.5 py-2 text-[#18211B]">
+            Voice Mode: <span className="font-extrabold">{voiceStatus.active_provider.replace(/_/g, " ")}</span> — {voiceStatus.message}
           </div>
         )}
 
         <div className="space-y-3 min-h-[45vh]">
           {messages.length === 0 && (
-            <div className="bg-white rounded-2xl border border-[#E0DDD2] p-5 text-sm text-[#526056]">
+            <div className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 text-sm text-[#46544B] max-w-[68ch]">
               Ask in Hindi, Marathi, or English about government schemes (PM-KISAN, PMFBY) or crop advisories (wheat rust, rice blast).
             </div>
           )}
@@ -131,29 +131,29 @@ export default function AssistantPage() {
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`rounded-2xl p-4 text-sm space-y-2 ${
+              className={`rounded-xl p-4 text-sm space-y-2 max-w-[68ch] ${
                 m.role === "user"
-                  ? "bg-[#1F5E3B] text-white ml-8"
-                  : "bg-white border border-[#E0DDD2] text-[#1C241E] mr-4"
+                  ? "bg-[#14452B] text-[#F9F7F1] ml-8"
+                  : "bg-white border-2 border-[#D4CEC0] text-[#18211B] mr-4"
               }`}
             >
-              <div className="whitespace-pre-wrap">{m.content}</div>
+              <div className="whitespace-pre-wrap leading-relaxed">{m.content}</div>
               {m.role === "assistant" && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => speakText(m.content)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#1F5E3B]"
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#14452B]"
                   >
-                    <Volume2 className="w-3.5 h-3.5" />
+                    <Volume2 className="w-4 h-4" />
                     <span>Listen</span>
                   </button>
-                  {m.intent && <span className="text-[11px] text-[#526056]">Intent: {m.intent}</span>}
+                  {m.intent && <span className="text-[11px] font-semibold text-[#46544B]">Intent: {m.intent}</span>}
                 </div>
               )}
               {m.citations?.length > 0 && (
-                <div className="pt-2 border-t border-[#E0DDD2] text-xs space-y-1 text-[#526056]">
-                  <div className="font-semibold">Sources:</div>
+                <div className="pt-2 border-t border-[#EFECE3] text-xs space-y-1 text-[#46544B]">
+                  <div className="font-extrabold text-[#18211B]">Verified Sources:</div>
                   {m.citations.map((c, idx) => (
                     <div key={idx}>
                       • {c.organization} — {c.title}
@@ -165,14 +165,15 @@ export default function AssistantPage() {
           ))}
         </div>
 
-        <form onSubmit={handleSend} className="bg-white rounded-2xl border border-[#E0DDD2] p-2.5 flex items-center gap-2">
+        <form onSubmit={handleSend} className="bg-white rounded-xl border-2 border-[#14452B] p-2 flex items-center gap-2">
           <button
             type="button"
             onClick={startVoiceInput}
-            className={`p-3 rounded-xl shrink-0 ${
-              listening ? "bg-red-600 text-white" : "bg-[#E6F2EB] text-[#1F5E3B]"
+            className={`h-11 w-11 rounded-lg flex items-center justify-center shrink-0 ${
+              listening ? "bg-red-600 text-white" : "bg-[#D97706] text-[#18211B]"
             }`}
             title="Voice Input"
+            aria-label="Voice Input"
           >
             {listening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
           </button>
@@ -186,8 +187,9 @@ export default function AssistantPage() {
           <button
             type="submit"
             disabled={sending || !input.trim()}
-            className="p-3 rounded-xl bg-[#1F5E3B] text-white shrink-0 disabled:opacity-50"
+            className="h-11 w-11 rounded-lg bg-[#14452B] text-[#F9F7F1] flex items-center justify-center shrink-0 disabled:opacity-50"
             title="Send"
+            aria-label="Send"
           >
             <Send className="w-5 h-5" />
           </button>

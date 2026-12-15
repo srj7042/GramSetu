@@ -14,7 +14,15 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
-export function MobileShell({ title, children }: { title?: string; children: React.ReactNode }) {
+export function MobileShell({
+  title,
+  subtitle,
+  children,
+}: {
+  title?: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const { user, languages, lang, setLang, t, isOnline } = useApp();
 
@@ -27,19 +35,19 @@ export function MobileShell({ title, children }: { title?: string; children: Rea
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F3] text-[#1C241E] pb-20">
-      <header className="sticky top-0 z-30 bg-[#FAF8F3]/95 backdrop-blur border-b border-[#E0DDD2] px-4 py-3">
-        <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
-          <Link href="/dashboard" className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#1F5E3B] text-white font-bold text-lg shrink-0">
+    <div className="min-h-screen flex flex-col bg-[#F9F7F1] text-[#18211B] pb-20">
+      <header className="sticky top-0 z-30 bg-[#14452B] text-[#F9F7F1] border-b-2 border-[#0F3521] px-4 py-3.5">
+        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
+          <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#D97706] text-[#18211B] font-extrabold text-lg shrink-0">
               G
             </span>
-            <div className="truncate">
-              <div className="font-bold text-base leading-tight text-[#1F5E3B] truncate">
+            <div className="min-w-0">
+              <div className="font-extrabold text-lg leading-tight tracking-tight truncate">
                 {title || "GramSetu"}
               </div>
-              <div className="text-xs text-[#526056] truncate">
-                {user?.full_name || t("tagline", "Your Farm. Your Benefits. Your Language.")}
+              <div className="text-xs text-[#D5E6DC] truncate tabular-nums">
+                {subtitle || user?.full_name || t("tagline", "Your Farm. Your Benefits. Your Language.")}
               </div>
             </div>
           </Link>
@@ -49,7 +57,7 @@ export function MobileShell({ title, children }: { title?: string; children: Rea
               aria-label="Language"
               value={lang}
               onChange={(e) => setLang(e.target.value)}
-              className="rounded-lg border border-[#E0DDD2] bg-white px-2 py-1.5 text-sm font-medium text-[#1C241E]"
+              className="rounded-lg border border-[#3B7053] bg-[#1D5A39] px-2.5 py-2 text-xs font-bold text-[#F9F7F1]"
             >
               {(languages.length
                 ? languages
@@ -68,8 +76,9 @@ export function MobileShell({ title, children }: { title?: string; children: Rea
             {user?.role === "admin" && (
               <Link
                 href="/admin/schemes"
-                className="p-2 rounded-lg bg-[#E6F2EB] text-[#1F5E3B]"
+                className="p-2 rounded-lg bg-[#D97706] text-[#18211B]"
                 title="Admin"
+                aria-label="Admin"
               >
                 <ShieldCheck className="w-5 h-5" />
               </Link>
@@ -77,8 +86,9 @@ export function MobileShell({ title, children }: { title?: string; children: Rea
 
             <Link
               href="/profile"
-              className="p-2 rounded-lg border border-[#E0DDD2] bg-white text-[#1C241E]"
+              className="p-2 rounded-lg border border-[#3B7053] bg-[#1D5A39] text-[#F9F7F1]"
               title={t("profile", "Profile")}
+              aria-label={t("profile", "Profile")}
             >
               <UserCircle2 className="w-5 h-5" />
             </Link>
@@ -87,15 +97,18 @@ export function MobileShell({ title, children }: { title?: string; children: Rea
       </header>
 
       {!isOnline && (
-        <div className="bg-amber-100 border-b border-amber-300 text-amber-950 px-4 py-2 text-sm flex items-center justify-center gap-2">
-          <WifiOff className="w-4 h-4 shrink-0" />
+        <div className="bg-[#FEF3C7] border-b-2 border-[#D97706] text-[#18211B] px-4 py-2.5 text-sm font-semibold flex items-center justify-center gap-2">
+          <WifiOff className="w-4 h-4 shrink-0 text-[#B45309]" />
           <span>{t("offline_banner", "You are offline. Showing cached scheme records.")}</span>
         </div>
       )}
 
       <main className="flex-1 w-full max-w-3xl mx-auto px-4 py-5">{children}</main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E0DDD2] px-1 py-1.5">
+      <nav
+        aria-label="Primary navigation"
+        className="fixed bottom-0 inset-x-0 z-30 bg-[#14452B] text-[#F9F7F1] border-t-2 border-[#0F3521] px-1 py-1.5"
+      >
         <div className="max-w-3xl mx-auto grid grid-cols-5 gap-1">
           {navItems.map((item) => {
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -104,8 +117,10 @@ export function MobileShell({ title, children }: { title?: string; children: Rea
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-xs font-medium transition-colors ${
-                  active ? "bg-[#E6F2EB] text-[#1F5E3B]" : "text-[#526056] hover:bg-[#F2EFE6]"
+                className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-xs font-bold transition-colors ${
+                  active
+                    ? "bg-[#D97706] text-[#18211B]"
+                    : "text-[#D5E6DC] hover:bg-[#1D5A39]"
                 }`}
               >
                 <Icon className="w-5 h-5 mb-0.5" />

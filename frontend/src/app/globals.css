@@ -1,21 +1,61 @@
 @import "tailwindcss";
 
 :root {
-  --bg-warm: #FAF8F3;
-  --surface: #FFFFFF;
-  --surface-muted: #F2EFE6;
-  --agri-green: #1F5E3B;
-  --agri-green-hover: #17492D;
-  --agri-green-soft: #E6F2EB;
-  --harvest-amber: #B45309;
-  --ink: #1C241E;
-  --ink-muted: #526056;
-  --border-soft: #E0DDD2;
+  --gs-stone: #F9F7F1;
+  --gs-surface: #FFFFFF;
+  --gs-surface-muted: #EFECE3;
+  --gs-forest: #14452B;
+  --gs-forest-hover: #0F3521;
+  --gs-forest-soft: #E3F1E8;
+  --gs-marigold: #D97706;
+  --gs-marigold-soft: #FEF3C7;
+  --gs-ink: #18211B;
+  --gs-ink-muted: #46544B;
+  --gs-border: #D4CEC0;
 }
 
 body {
-  background-color: var(--bg-warm);
-  color: var(--ink);
+  background-color: var(--gs-stone);
+  color: var(--gs-ink);
   font-family: var(--font-jakarta), var(--font-devanagari), system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background-color: #14452B;
+  color: #F9F7F1;
+}
+
+:focus-visible {
+  outline: 2.5px solid #D97706;
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #EFECE3;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #9CA69E;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #14452B;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

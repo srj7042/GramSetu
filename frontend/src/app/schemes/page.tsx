@@ -36,12 +36,12 @@ interface EligibilityResult {
 }
 
 const STATUS_BADGE: Record<string, { label: string; cls: string; icon: typeof CheckCircle2 }> = {
-  potential_match: { label: "Potential Match", cls: "bg-[#E6F2EB] text-[#1F5E3B]", icon: CheckCircle2 },
-  needs_information: { label: "Needs Info", cls: "bg-amber-100 text-amber-900", icon: AlertCircle },
-  not_matched: { label: "Not Matched", cls: "bg-stone-200 text-stone-700", icon: XCircle },
+  potential_match: { label: "Match", cls: "bg-[#E3F1E8] text-[#14452B] border border-[#14452B]", icon: CheckCircle2 },
+  needs_information: { label: "Needs Info", cls: "bg-[#FEF3C7] text-[#92400E] border border-[#D97706]", icon: AlertCircle },
+  not_matched: { label: "Not Matched", cls: "bg-[#EFECE3] text-[#46544B] border border-[#D4CEC0]", icon: XCircle },
   requires_official_verification: {
     label: "Verify Officially",
-    cls: "bg-blue-100 text-blue-900",
+    cls: "bg-blue-50 text-blue-900 border border-blue-400",
     icon: ShieldAlert,
   },
 };
@@ -83,20 +83,20 @@ export default function SchemesPage() {
   const filtered = schemes.filter((s) => (levelFilter === "all" ? true : s.level === levelFilter));
 
   return (
-    <MobileShell title="Yojana Mitra">
+    <MobileShell title="Yojana Mitra" subtitle="Verified Government Schemes">
       <div className="space-y-4">
-        <div className="bg-white rounded-2xl border border-[#E0DDD2] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="bg-[#D97706] text-[#18211B] rounded-xl border-2 border-[#B45309] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="font-bold text-lg text-[#1C241E]">Government Schemes</h1>
-            <p className="text-xs text-[#526056]">
-              Deterministic rule-based matching. Expired &amp; unverified schemes are excluded by default.
+            <h1 className="font-extrabold text-lg">Deterministic Scheme Check</h1>
+            <p className="text-xs font-semibold text-[#2A1D06]">
+              Expired &amp; unverified schemes are excluded by default.
             </p>
           </div>
           <button
             type="button"
             onClick={runMatch}
             disabled={matching}
-            className="px-4 py-3 rounded-xl bg-[#1F5E3B] text-white text-sm font-semibold flex items-center justify-center gap-2 shrink-0"
+            className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] text-sm font-extrabold flex items-center justify-center gap-2 shrink-0"
           >
             <RefreshCw className={`w-4 h-4 ${matching ? "animate-spin" : ""}`} />
             <span>{matching ? "Checking..." : "Check My Eligibility"}</span>
@@ -109,10 +109,10 @@ export default function SchemesPage() {
               key={lvl}
               type="button"
               onClick={() => setLevelFilter(lvl)}
-              className={`px-4 py-2 rounded-xl text-sm font-semibold border capitalize ${
+              className={`min-h-[40px] px-4 py-2 rounded-lg text-sm font-bold border-2 capitalize ${
                 levelFilter === lvl
-                  ? "bg-[#1F5E3B] text-white border-[#1F5E3B]"
-                  : "bg-white text-[#526056] border-[#E0DDD2]"
+                  ? "bg-[#14452B] text-[#F9F7F1] border-[#14452B]"
+                  : "bg-white text-[#46544B] border-[#D4CEC0]"
               }`}
             >
               {lvl}
@@ -120,7 +120,11 @@ export default function SchemesPage() {
           ))}
         </div>
 
-        {error && <div className="text-sm text-red-700 bg-red-50 p-3 rounded-xl">{error}</div>}
+        {error && (
+          <div role="alert" className="text-sm font-semibold text-red-900 bg-red-50 border border-red-300 p-3 rounded-lg">
+            {error}
+          </div>
+        )}
 
         <div className="space-y-3">
           {filtered.map((s) => {
@@ -131,29 +135,29 @@ export default function SchemesPage() {
               <Link
                 key={s.id}
                 href={`/schemes/${s.id}`}
-                className="block bg-white rounded-2xl border border-[#E0DDD2] p-4 space-y-2 hover:border-[#1F5E3B] transition-colors"
+                className="block bg-white rounded-xl border-2 border-[#D4CEC0] p-4 space-y-2 hover:border-[#14452B] transition-colors"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <h2 className="font-bold text-base text-[#1C241E]">
+                  <h2 className="font-extrabold text-base text-[#18211B]">
                     {s.title_translations[lang] || s.title_translations.en || s.code}
                   </h2>
                   {badge && BadgeIcon && (
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${badge.cls}`}>
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-extrabold shrink-0 ${badge.cls}`}>
                       <BadgeIcon className="w-3.5 h-3.5" />
                       <span>{badge.label}</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-sm text-[#526056]">
+                <p className="text-sm text-[#46544B] max-w-[68ch]">
                   {s.description_translations[lang] || s.description_translations.en}
                 </p>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-                  <span className="font-semibold text-[#1F5E3B]">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#EFECE3] text-xs">
+                  <span className="font-extrabold text-[#14452B] tabular-nums">
                     {s.benefit_summary_translations[lang] || s.benefit_summary_translations.en}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[#526056]">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#46544B]">
                     <span>{s.level === "central" ? "Central" : s.state || "State"}</span>
                     <ExternalLink className="w-3 h-3" />
                   </span>

@@ -33,71 +33,101 @@ export default function DashboardPage() {
   }, []);
 
   const potentialCount = matches.filter((m) => m.status === "potential_match").length;
+  const needsInfoCount = matches.filter((m) => m.status === "needs_information").length;
+  const totalAcres = farms.reduce((acc, f) => acc + (f.area_acres || 0), 0);
 
-  const actions = [
+  const nextStepHref =
+    farms.length === 0 ? "/farms" : matches.length === 0 || needsInfoCount > 0 ? "/schemes" : "/schemes";
+  const nextStepTitle =
+    farms.length === 0
+      ? "Next Step: Register your first farm plot"
+      : matches.length === 0
+      ? "Next Step: Run Yojana Mitra eligibility check"
+      : `Next Step: Review ${potentialCount} matched scheme(s)`;
+  const nextStepSub =
+    farms.length === 0
+      ? "Add landholding & crops so schemes can match automatically"
+      : matches.length === 0
+      ? "Deterministic check against verified Central & State schemes"
+      : needsInfoCount > 0
+      ? `${needsInfoCount} scheme(s) need additional profile details`
+      : "Open verified scheme details and document checklists";
+
+  const bands = [
     {
       href: "/schemes",
       title: t("schemes", "Yojana Mitra"),
-      desc: matches.length
-        ? `${potentialCount} potential scheme matches found`
-        : "Check government scheme eligibility",
+      desc: matches.length ? `${potentialCount} potential match(es)` : "Check government scheme eligibility",
+      metric: matches.length ? `${potentialCount}/${matches.length}` : "Check",
       icon: FileCheck2,
-      accent: "bg-[#1F5E3B] text-white",
     },
     {
       href: "/crop-assistant",
       title: t("crop_ai", "Smart Krishi"),
-      desc: "Check crop leaf photo & escalate to experts",
+      desc: "Inspect crop leaf photo & escalate to KVK experts",
+      metric: "Photo",
       icon: Camera,
-      accent: "bg-amber-700 text-white",
     },
     {
       href: "/assistant",
       title: t("assistant", "GramSetu Saathi"),
-      desc: "Ask questions by voice or text in Hindi, Marathi, English",
+      desc: "Ask by voice or text in Hindi, Marathi, English",
+      metric: "Voice",
       icon: MessageCircle,
-      accent: "bg-emerald-800 text-white",
     },
     {
       href: "/farms",
       title: t("farms", "My Farms"),
-      desc: `${farms.length} registered farm(s)`,
+      desc: `${farms.length} registered farm plot(s)`,
+      metric: `${totalAcres.toFixed(1)} ac`,
       icon: Sprout,
-      accent: "bg-[#355240] text-white",
     },
   ];
 
   return (
-    <MobileShell title={t("dashboard", "Dashboard")}>
-      <div className="space-y-5">
-        <section className="bg-white rounded-2xl border border-[#E0DDD2] p-5">
-          <h1 className="text-xl font-bold text-[#1C241E]">
-            Namaste{user?.full_name ? `, ${user.full_name}` : ""}
-          </h1>
-          <p className="text-sm text-[#526056] mt-1">
-            {t("tagline", "Your Farm. Your Benefits. Your Language.")}
-          </p>
-        </section>
+    <MobileShell
+      title="GramSetu"
+      subtitle={user?.full_name ? `${user.full_name} • ${totalAcres.toFixed(1)} acres` : undefined}
+    >
+      <div className="space-y-4">
+        {/* Signature Move: Marigold Directional Signpost Band */}
+        <Link
+          href={nextStepHref}
+          className="block rounded-xl bg-[#D97706] text-[#18211B] p-4 border-2 border-[#B45309] hover:bg-[#E08212] transition-colors"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-extrabold text-base leading-snug">{nextStepTitle}</div>
+              <div className="text-xs font-semibold text-[#2A1D06] mt-0.5">{nextStepSub}</div>
+            </div>
+            <span className="h-10 w-10 rounded-lg bg-[#18211B] text-[#F9F7F1] flex items-center justify-center shrink-0">
+              <ArrowRight className="w-5 h-5" />
+            </span>
+          </div>
+        </Link>
 
-        <section className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          {actions.map((a) => {
-            const Icon = a.icon;
+        {/* Wayfinder Action Bands with Tabular Right-Aligned Metrics */}
+        <section aria-label="Core farmer tools" className="space-y-3">
+          {bands.map((b) => {
+            const Icon = b.icon;
             return (
               <Link
-                key={a.href}
-                href={a.href}
-                className="bg-white rounded-2xl border border-[#E0DDD2] p-5 flex items-start gap-4 hover:border-[#1F5E3B] transition-colors"
+                key={b.href}
+                href={b.href}
+                className="bg-white rounded-xl border-2 border-[#14452B] p-4 flex items-center justify-between gap-3 hover:bg-[#E3F1E8]/40 transition-colors"
               >
-                <span className={`p-3 rounded-xl shrink-0 ${a.accent}`}>
-                  <Icon className="w-6 h-6" />
-                </span>
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-base text-[#1C241E] flex items-center justify-between">
-                    <span>{a.title}</span>
-                    <ArrowRight className="w-4 h-4 text-[#526056]" />
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <span className="h-11 w-11 rounded-lg bg-[#14452B] text-[#F9F7F1] flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-base text-[#14452B] truncate">{b.title}</div>
+                    <div className="text-xs text-[#46544B] mt-0.5 truncate">{b.desc}</div>
                   </div>
-                  <p className="text-sm text-[#526056] mt-1">{a.desc}</p>
                 </div>
+                <span className="font-extrabold text-base text-[#14452B] tabular-nums shrink-0">
+                  {b.metric}
+                </span>
               </Link>
             );
           })}
