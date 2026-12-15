@@ -1,226 +1,196 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Sprout, Languages, ArrowRight, Phone, Lock, User } from "lucide-react";
+import Link from "next/link";
+import {
+  Sprout,
+  FileCheck2,
+  Camera,
+  MessageCircle,
+  ShieldCheck,
+  ArrowRight,
+  UserPlus,
+  LogIn,
+} from "lucide-react";
 import { useApp } from "@/components/AppProvider";
-import { apiFetch } from "@/lib/api";
 
-export default function WelcomePage() {
-  const router = useRouter();
-  const { user, loadingUser, languages, lang, setLang, t, refreshUser } = useApp();
+export default function LandingPage() {
+  const { user, languages, lang, setLang, t } = useApp();
 
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!loadingUser && user) {
-      if (user.role === "admin") {
-        router.replace("/admin/schemes");
-      } else if (!user.onboarding_completed) {
-        router.replace("/onboarding");
-      } else {
-        router.replace("/dashboard");
-      }
-    }
-  }, [loadingUser, user, router]);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      if (mode === "register") {
-        await apiFetch("/api/v1/auth/register", {
-          method: "POST",
-          body: JSON.stringify({
-            phone: identifier.trim(),
-            password,
-            full_name: fullName.trim(),
-            preferred_language: lang,
-          }),
-        });
-        await refreshUser();
-        router.push("/onboarding");
-      } else {
-        const loggedIn = await apiFetch<{ role: string; onboarding_completed: boolean }>(
-          "/api/v1/auth/login",
-          {
-            method: "POST",
-            body: JSON.stringify({ identifier: identifier.trim(), password }),
-          }
-        );
-        await refreshUser();
-        if (loggedIn.role === "admin") router.push("/admin/schemes");
-        else if (!loggedIn.onboarding_completed) router.push("/onboarding");
-        else router.push("/dashboard");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const capabilities = [
+    {
+      title: "Yojana Mitra — Scheme Discovery",
+      desc: "Deterministic rule-based eligibility checks across Central and State schemes, with missing-information alerts, document checklists, and official portal links.",
+      icon: FileCheck2,
+      tag: "Rule-Verified",
+    },
+    {
+      title: "Smart Krishi — Crop Photo Check",
+      desc: "Upload crop leaf photos for automated OpenCV quality checks and validated model screening, with honest uncertainty warnings and direct expert escalation.",
+      icon: Camera,
+      tag: "Expert Escalation",
+    },
+    {
+      title: "GramSetu Saathi — Multilingual Assistant",
+      desc: "Ask questions in Hindi, Marathi, or English by voice or text, grounded in verified ICAR and Ministry of Agriculture advisories.",
+      icon: MessageCircle,
+      tag: "HI • MR • EN",
+    },
+    {
+      title: "Farm & Crop Records + Offline PWA",
+      desc: "Manage multiple farm plots, soil and irrigation details, and active crops—with offline access to cached public scheme catalogues.",
+      icon: Sprout,
+      tag: "Android PWA",
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F9F7F1] text-[#18211B] flex flex-col">
       {/* Top Forest Shell */}
-      <header className="bg-[#14452B] text-[#F9F7F1] px-4 py-6 border-b-2 border-[#0F3521]">
-        <div className="max-w-md mx-auto flex items-center gap-3.5">
-          <div className="h-12 w-12 rounded-xl bg-[#D97706] text-[#18211B] flex items-center justify-center shrink-0">
-            <Sprout className="w-7 h-7" />
+      <header className="bg-[#14452B] text-[#F9F7F1] px-4 py-4 border-b-2 border-[#0F3521]">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-lg bg-[#D97706] text-[#18211B] flex items-center justify-center shrink-0">
+              <Sprout className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="text-xl font-extrabold tracking-tight leading-none">GramSetu</div>
+              <div className="text-xs text-[#D5E6DC] mt-0.5">
+                {t("tagline", "Your Farm. Your Benefits. Your Language.")}
+              </div>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight">GramSetu</h1>
-            <p className="text-sm text-[#D5E6DC]">
-              {t("tagline", "Your Farm. Your Benefits. Your Language.")}
-            </p>
+
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+              className="rounded-lg border border-[#3B7053] bg-[#1D5A39] px-2.5 py-2 text-xs font-bold text-[#F9F7F1]"
+            >
+              {(languages.length
+                ? languages
+                : [
+                    { code: "hi", name_native: "हिन्दी" },
+                    { code: "mr", name_native: "मराठी" },
+                    { code: "en", name_native: "English" },
+                  ]
+              ).map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name_native}
+                </option>
+              ))}
+            </select>
+
+            {user ? (
+              <Link
+                href={user.role === "admin" ? "/admin/schemes" : "/dashboard"}
+                className="px-3.5 py-2 rounded-lg bg-[#D97706] text-[#18211B] text-xs font-extrabold"
+              >
+                Open Dashboard
+              </Link>
+            ) : (
+              <Link
+                href="/auth?mode=login"
+                className="px-3.5 py-2 rounded-lg bg-[#1D5A39] border border-[#3B7053] text-[#F9F7F1] text-xs font-extrabold"
+              >
+                Sign In
+              </Link>
+            )}
           </div>
         </div>
       </header>
 
       {/* Directional Signpost Band */}
-      <div className="bg-[#D97706] text-[#18211B] px-4 py-3 border-b border-[#B45309]">
-        <div className="max-w-md mx-auto flex items-center justify-between gap-2 text-sm font-extrabold">
-          <span>{t("welcome_title", "Choose your language & sign in")}</span>
+      <div className="bg-[#D97706] text-[#18211B] px-4 py-2.5 border-b border-[#B45309]">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 text-xs sm:text-sm font-extrabold">
+          <span>Multilingual, voice-first agricultural &amp; government-benefit platform for Indian farmers</span>
           <ArrowRight className="w-4 h-4 shrink-0" />
         </div>
       </div>
 
-      <main className="flex-1 px-4 py-6">
-        <div className="max-w-md mx-auto space-y-5">
-          {/* Dynamic Language Selector */}
-          <section aria-label="Language selection" className="space-y-2.5">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#14452B]">
-              <Languages className="w-4 h-4" />
-              <span>Language / भाषा / भाषा निवडा</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              {(languages.length
-                ? languages
-                : [
-                    { code: "hi", name_native: "हिन्दी", name_english: "Hindi" },
-                    { code: "mr", name_native: "मराठी", name_english: "Marathi" },
-                    { code: "en", name_native: "English", name_english: "English" },
-                  ]
-              ).map((l) => (
-                <button
-                  key={l.code}
-                  type="button"
-                  onClick={() => setLang(l.code)}
-                  className={`min-h-[56px] py-2.5 px-2 rounded-xl border-2 text-center font-bold transition-colors ${
-                    lang === l.code
-                      ? "bg-[#14452B] text-[#F9F7F1] border-[#14452B]"
-                      : "bg-white text-[#18211B] border-[#D4CEC0] hover:border-[#14452B]"
-                  }`}
+      <main className="flex-1 px-4 py-8">
+        <div className="max-w-4xl mx-auto space-y-8">
+          {/* Hero: What we provide + Sign Up / Sign In CTAs */}
+          <section className="bg-white rounded-2xl border-2 border-[#14452B] p-6 sm:p-8 space-y-5">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#14452B] leading-tight">
+              Your Farm. Your Benefits. Your Language.
+            </h1>
+            <p className="text-base text-[#46544B] max-w-[65ch] leading-relaxed">
+              GramSetu helps farmers discover verified government schemes with transparent eligibility checks,
+              screen crop photos with honest expert escalation, and get source-backed answers in Hindi, Marathi, or English.
+              No Aadhaar or bank details required to start.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-1">
+              {user ? (
+                <Link
+                  href={user.role === "admin" ? "/admin/schemes" : "/dashboard"}
+                  className="min-h-[48px] px-6 py-3.5 rounded-xl bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] font-extrabold text-base inline-flex items-center justify-center gap-2"
                 >
-                  <div className="text-base leading-snug">{l.name_native}</div>
-                  <div className="text-[11px] opacity-80">{l.name_english}</div>
-                </button>
-              ))}
+                  <span>Go to My Dashboard</span>
+                  <ArrowRight className="w-5 h-5" />
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/auth?mode=register"
+                    className="min-h-[48px] px-6 py-3.5 rounded-xl bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] font-extrabold text-base inline-flex items-center justify-center gap-2"
+                  >
+                    <UserPlus className="w-5 h-5" />
+                    <span>Sign Up (New Farmer)</span>
+                  </Link>
+                  <Link
+                    href="/auth?mode=login"
+                    className="min-h-[48px] px-6 py-3.5 rounded-xl bg-[#F9F7F1] hover:bg-[#EFECE3] text-[#14452B] border-2 border-[#14452B] font-extrabold text-base inline-flex items-center justify-center gap-2"
+                  >
+                    <LogIn className="w-5 h-5" />
+                    <span>Sign In</span>
+                  </Link>
+                </>
+              )}
             </div>
           </section>
 
-          {/* Sign In / Register Panel */}
-          <section className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 space-y-4">
-            <div className="grid grid-cols-2 gap-2 bg-[#EFECE3] p-1 rounded-lg">
-              <button
-                type="button"
-                onClick={() => setMode("login")}
-                className={`py-2.5 rounded-md text-sm font-bold ${
-                  mode === "login" ? "bg-[#14452B] text-[#F9F7F1]" : "text-[#46544B]"
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode("register")}
-                className={`py-2.5 rounded-md text-sm font-bold ${
-                  mode === "register" ? "bg-[#14452B] text-[#F9F7F1]" : "text-[#46544B]"
-                }`}
-              >
-                New Farmer
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === "register" && (
-                <div>
-                  <label htmlFor="full-name" className="block text-sm font-bold mb-1">
-                    Full Name
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
-                    <input
-                      id="full-name"
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Sunita Devi"
-                      className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base"
-                    />
+          {/* What We Provide */}
+          <section aria-label="What GramSetu provides" className="space-y-4">
+            <h2 className="text-xl font-extrabold text-[#18211B] border-b-2 border-[#D4CEC0] pb-2">
+              What GramSetu Provides
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {capabilities.map((cap) => {
+                const Icon = cap.icon;
+                return (
+                  <div
+                    key={cap.title}
+                    className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 space-y-2.5 flex flex-col justify-between"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="h-10 w-10 rounded-lg bg-[#14452B] text-[#F9F7F1] flex items-center justify-center">
+                          <Icon className="w-5 h-5" />
+                        </span>
+                        <span className="px-2.5 py-1 rounded text-xs font-extrabold bg-[#E3F1E8] text-[#14452B] border border-[#14452B]">
+                          {cap.tag}
+                        </span>
+                      </div>
+                      <h3 className="font-extrabold text-base text-[#18211B]">{cap.title}</h3>
+                      <p className="text-sm text-[#46544B] leading-relaxed">{cap.desc}</p>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })}
+            </div>
+          </section>
 
-              <div>
-                <label htmlFor="identifier" className="block text-sm font-bold mb-1">
-                  {mode === "register" ? "Mobile Number (10 digits)" : "Mobile Number or Email"}
-                </label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
-                  <input
-                    id="identifier"
-                    type="text"
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="9999900001"
-                    className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="password" className="block text-sm font-bold mb-1">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-[#46544B] absolute left-3.5 top-3.5" />
-                  <input
-                    id="password"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 8 characters"
-                    className="w-full pl-10 pr-3 py-3 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base"
-                  />
-                </div>
-              </div>
-
-              {error && (
-                <div role="alert" className="rounded-lg bg-red-50 border border-red-300 text-red-900 px-3.5 py-2.5 text-sm font-semibold">
-                  {error}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-[#14452B] hover:bg-[#0F3521] text-[#F9F7F1] font-extrabold text-base flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                <span>{submitting ? "Please wait..." : t("continue_btn", "Continue")}</span>
-                <ArrowRight className="w-5 h-5" />
-              </button>
-            </form>
+          {/* Trust & Transparency Commitment */}
+          <section className="bg-[#EFECE3] rounded-xl border border-[#D4CEC0] p-5 flex items-start gap-3.5">
+            <ShieldCheck className="w-6 h-6 text-[#14452B] shrink-0 mt-0.5" />
+            <div className="text-sm text-[#18211B] space-y-1 max-w-[68ch]">
+              <div className="font-extrabold">Transparent &amp; Source-Backed</div>
+              <p className="text-[#46544B]">
+                Every scheme links directly to its official government portal, eligibility is computed deterministically without AI guesswork, and crop checks never fabricate diagnoses.
+              </p>
+            </div>
           </section>
         </div>
       </main>
