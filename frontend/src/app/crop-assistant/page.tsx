@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Camera, AlertTriangle, Send, WifiOff, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { Camera, AlertTriangle, Send, WifiOff, RefreshCw, ShieldCheck, ExternalLink, MessageCircle } from "lucide-react";
 import { MobileShell } from "@/components/MobileShell";
 import { useApp } from "@/components/AppProvider";
 import { apiFetch } from "@/lib/api";
@@ -194,6 +195,43 @@ export default function CropAssistantPage() {
               <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[#FEF3C7] border border-[#D97706] text-[#18211B] text-sm font-semibold">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309]" />
                 <span>{latest.uncertainty_warning}</span>
+              </div>
+            )}
+
+            {latest.citations && latest.citations.length > 0 && (
+              <div className="p-3.5 rounded-lg bg-[#E3F1E8] border border-[#14452B] space-y-2">
+                <div className="flex items-center gap-1.5 text-sm font-extrabold text-[#14452B]">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>Precautions &amp; Verified Advisories ({latest.crop_code})</span>
+                </div>
+                <div className="space-y-2">
+                  {latest.citations.map((cit, i) => (
+                    <div key={i} className="bg-white rounded-lg p-3 border border-[#D4CEC0] text-xs space-y-1">
+                      <p className="text-[#18211B] leading-relaxed">{cit.excerpt}</p>
+                      <div className="flex items-center justify-between gap-2 pt-1 text-[11px] font-bold text-[#46544B]">
+                        <span className="truncate">{cit.organization}</span>
+                        {cit.original_url && (
+                          <a
+                            href={cit.original_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[#14452B] underline shrink-0"
+                          >
+                            <span>Source</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <Link
+                  href="/assistant"
+                  className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#14452B] underline pt-1"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Ask GramSetu Saathi for guidance in Hindi / Marathi / English</span>
+                </Link>
               </div>
             )}
 
