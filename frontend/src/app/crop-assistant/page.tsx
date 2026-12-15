@@ -174,12 +174,27 @@ export default function CropAssistantPage() {
 
         {latest && (
           <section className="bg-white rounded-xl border-2 border-[#14452B] p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-extrabold text-base text-[#14452B]">
-                Result: {latest.status.replace(/_/g, " ")}
-              </h2>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {latest.thumbnail_url && (
+                  <img
+                    src={latest.thumbnail_url}
+                    alt={latest.crop_code}
+                    className="w-14 h-14 rounded-lg object-cover border border-[#D4CEC0] shrink-0"
+                  />
+                )}
+                <div className="min-w-0">
+                  <h2 className="font-extrabold text-base text-[#14452B] capitalize">
+                    {latest.crop_code} — {latest.status.replace(/_/g, " ")}
+                  </h2>
+                  <div className="text-xs text-[#46544B] tabular-nums">
+                    {new Date(latest.created_at).toLocaleString()}
+                    {latest.model_version ? ` • Model v${latest.model_version}` : ""}
+                  </div>
+                </div>
+              </div>
               {latest.confidence !== null && (
-                <span className="text-xs font-extrabold px-2.5 py-1 rounded bg-[#E3F1E8] text-[#14452B] border border-[#14452B] tabular-nums">
+                <span className="text-xs font-extrabold px-2.5 py-1 rounded bg-[#E3F1E8] text-[#14452B] border border-[#14452B] tabular-nums shrink-0">
                   {(latest.confidence * 100).toFixed(1)}%
                 </span>
               )}
@@ -188,6 +203,22 @@ export default function CropAssistantPage() {
             {latest.predicted_label && (
               <div className="text-base font-extrabold text-[#18211B]">
                 Observation: {latest.predicted_label}
+              </div>
+            )}
+
+            {latest.quality_checks && Object.keys(latest.quality_checks).length > 0 && (
+              <div className="flex flex-wrap gap-2 text-[11px] font-bold text-[#46544B] tabular-nums">
+                {latest.quality_checks.width !== undefined && latest.quality_checks.height !== undefined && (
+                  <span className="px-2 py-0.5 rounded bg-[#F9F7F1] border border-[#D4CEC0]">
+                    {String(latest.quality_checks.width)}×{String(latest.quality_checks.height)} px
+                  </span>
+                )}
+                <span className="px-2 py-0.5 rounded bg-[#F9F7F1] border border-[#D4CEC0]">
+                  Focus: {latest.quality_checks.focus_ok ? "OK" : "Low"}
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#F9F7F1] border border-[#D4CEC0]">
+                  Lighting: {latest.quality_checks.lighting_ok ? "OK" : "Check"}
+                </span>
               </div>
             )}
 
@@ -262,26 +293,51 @@ export default function CropAssistantPage() {
 
         {history.length > 0 && (
           <section className="space-y-2.5">
-            <h2 className="font-extrabold text-base text-[#18211B]">Recent Checks</h2>
-            {history.map((item) => (
-              <div key={item.id} className="bg-white rounded-xl border border-[#D4CEC0] p-3.5 flex items-center gap-3">
-                {item.thumbnail_url && (
-                  <img
-                    src={item.thumbnail_url}
-                    alt={item.crop_code}
-                    className="w-14 h-14 rounded-lg object-cover border border-[#D4CEC0] shrink-0"
-                  />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold text-sm capitalize text-[#18211B]">
-                    {item.crop_code} — {item.status.replace(/_/g, " ")}
+            <h2 className="font-extrabold text-base text-[#18211B]">
+              {t("recent_checks", "Recent Checks")} ({history.length})
+            </h2>
+            {history.map((item) => {
+              const selected = latest?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setLatest(item);
+                    setEscalatedMsg(null);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className={`w-full text-left bg-white rounded-xl p-3.5 flex items-center gap-3 transition-colors ${
+                    selected
+                      ? "border-2 border-[#14452B] bg-[#E3F1E8]/30"
+                      : "border border-[#D4CEC0] hover:border-[#14452B]"
+                  }`}
+                >
+                  {item.thumbnail_url && (
+                    <img
+                      src={item.thumbnail_url}
+                      alt={item.crop_code}
+                      className="w-14 h-14 rounded-lg object-cover border border-[#D4CEC0] shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="font-bold text-sm capitalize text-[#18211B] flex items-center justify-between gap-2">
+                      <span>
+                        {item.crop_code} — {item.status.replace(/_/g, " ")}
+                      </span>
+                      {item.confidence !== null && (
+                        <span className="text-xs font-extrabold text-[#14452B] tabular-nums">
+                          {(item.confidence * 100).toFixed(0)}%
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-[#46544B] truncate">
+                      {item.predicted_label || item.uncertainty_warning}
+                    </div>
                   </div>
-                  <div className="text-xs text-[#46544B] truncate">
-                    {item.predicted_label || item.uncertainty_warning}
-                  </div>
-                </div>
-              </div>
-            ))}
+                </button>
+              );
+            })}
           </section>
         )}
       </div>
