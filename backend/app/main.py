@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.logging_tracing import RequestTracingMiddleware
 from app.core.rate_limit import rate_limit_dependency
+from app.modules.administration.router import router as admin_router
 from app.modules.assistant.router import router as assistant_router
 from app.modules.authentication.router import router as auth_router
 from app.modules.crop_intelligence.router import router as crop_intel_router
@@ -49,3 +50,4 @@ app.include_router(crop_intel_router, prefix=API_PREFIX, dependencies=[Depends(r
 app.include_router(knowledge_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
 app.include_router(language_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
 app.include_router(assistant_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
+app.include_router(admin_router, prefix=API_PREFIX, dependencies=[Depends(rate_limit_dependency)])
