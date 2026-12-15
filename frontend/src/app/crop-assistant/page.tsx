@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Camera, AlertTriangle, Send, WifiOff, RefreshCw, ShieldCheck, ExternalLink, MessageCircle } from "lucide-react";
+import { Camera, AlertTriangle, Send, WifiOff, RefreshCw, ShieldCheck, ExternalLink, MessageCircle, Trash2 } from "lucide-react";
 import { MobileShell } from "@/components/MobileShell";
 import { useApp } from "@/components/AppProvider";
 import { apiFetch } from "@/lib/api";
@@ -123,6 +123,21 @@ export default function CropAssistantPage() {
     }
   }
 
+  async function handleDelete(diagnosisId: string) {
+    setError(null);
+    try {
+      await apiFetch(`/api/v1/crop-intelligence/history/${diagnosisId}`, {
+        method: "DELETE",
+      });
+      if (latest?.id === diagnosisId) {
+        setLatest(null);
+      }
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete record");
+    }
+  }
+
   return (
     <MobileShell title={t("crop_ai", "Smart Krishi")} subtitle={t("crop_image_check", "Crop Image Check")}>
       <div className="space-y-5">
@@ -215,11 +230,22 @@ export default function CropAssistantPage() {
                   </div>
                 </div>
               </div>
-              {latest.confidence !== null && (
-                <span className="text-xs font-extrabold px-2.5 py-1 rounded bg-[#E3F1E8] text-[#14452B] border border-[#14452B] tabular-nums shrink-0">
-                  {(latest.confidence * 100).toFixed(1)}%
-                </span>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {latest.confidence !== null && (
+                  <span className="text-xs font-extrabold px-2.5 py-1 rounded bg-[#E3F1E8] text-[#14452B] border border-[#14452B] tabular-nums">
+                    {(latest.confidence * 100).toFixed(1)}%
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDelete(latest.id)}
+                  className="p-2 rounded-lg border border-red-300 text-red-700 hover:bg-red-50"
+                  title={t("delete_check", "Delete")}
+                  aria-label={t("delete_check", "Delete")}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {latest.predicted_label && (
@@ -321,43 +347,56 @@ export default function CropAssistantPage() {
             {history.map((item) => {
               const selected = latest?.id === item.id;
               return (
-                <button
+                <div
                   key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setLatest(item);
-                    setEscalatedMsg(null);
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className={`w-full text-left bg-white rounded-xl p-3.5 flex items-center gap-3 transition-colors ${
+                  className={`w-full bg-white rounded-xl p-3.5 flex items-center gap-3 transition-colors ${
                     selected
                       ? "border-2 border-[#14452B] bg-[#E3F1E8]/30"
                       : "border border-[#D4CEC0] hover:border-[#14452B]"
                   }`}
                 >
-                  {item.thumbnail_url && (
-                    <img
-                      src={item.thumbnail_url}
-                      alt={item.crop_code}
-                      className="w-14 h-14 rounded-lg object-cover border border-[#D4CEC0] shrink-0"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-sm text-[#18211B] flex items-center justify-between gap-2">
-                      <span>
-                        {cropName(item.crop_code)} — {statusLabel(item.status)}
-                      </span>
-                      {item.confidence !== null && (
-                        <span className="text-xs font-extrabold text-[#14452B] tabular-nums">
-                          {(item.confidence * 100).toFixed(0)}%
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLatest(item);
+                      setEscalatedMsg(null);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="flex-1 min-w-0 flex items-center gap-3 text-left"
+                  >
+                    {item.thumbnail_url && (
+                      <img
+                        src={item.thumbnail_url}
+                        alt={item.crop_code}
+                        className="w-14 h-14 rounded-lg object-cover border border-[#D4CEC0] shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-sm text-[#18211B] flex items-center justify-between gap-2">
+                        <span>
+                          {cropName(item.crop_code)} — {statusLabel(item.status)}
                         </span>
-                      )}
+                        {item.confidence !== null && (
+                          <span className="text-xs font-extrabold text-[#14452B] tabular-nums">
+                            {(item.confidence * 100).toFixed(0)}%
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-[#46544B] truncate">
+                        {item.predicted_label ? observationLabel(item.predicted_label) : localizedWarning(item)}
+                      </div>
                     </div>
-                    <div className="text-xs text-[#46544B] truncate">
-                      {item.predicted_label ? observationLabel(item.predicted_label) : localizedWarning(item)}
-                    </div>
-                  </div>
-                </button>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(item.id)}
+                    className="p-2 rounded-lg text-red-700 hover:bg-red-50 shrink-0"
+                    title={t("delete_check", "Delete")}
+                    aria-label={t("delete_check", "Delete")}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
               );
             })}
           </section>

@@ -148,6 +148,29 @@ def diagnosis_history(
     ]
 
 
+@router.delete("/history/{diagnosis_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_diagnosis(
+    diagnosis_id: uuid.UUID,
+    farmer: FarmerProfile = Depends(get_current_farmer),
+    db: Session = Depends(get_db),
+):
+    diag = (
+        db.query(CropDiagnosis)
+        .filter(CropDiagnosis.id == diagnosis_id, CropDiagnosis.farmer_id == farmer.id)
+        .first()
+    )
+    if not diag:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Diagnosis record not found.")
+
+    if diag.image_object_key:
+        storage_service.delete_bytes(diag.image_object_key)
+    if diag.thumbnail_object_key:
+        storage_service.delete_bytes(diag.thumbnail_object_key)
+
+    db.delete(diag)
+    db.commit()
+
+
 @router.post("/escalate", response_model=EscalationResponse, status_code=status.HTTP_201_CREATED)
 def escalate_diagnosis(
     payload: EscalateRequest,

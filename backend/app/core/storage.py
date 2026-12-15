@@ -38,6 +38,13 @@ class LocalPrivateStorage:
             raise FileNotFoundError("Stored object not found.")
         return target.read_bytes()
 
+    def delete_bytes(self, object_key: str) -> None:
+        try:
+            target = self._safe_resolve(object_key)
+            target.unlink(missing_ok=True)
+        except ValueError:
+            pass
+
     def build_signed_url(self, object_key: str, user_id: str, expires_seconds: int = 300) -> str:
         sig, exp = create_signed_storage_token(object_key, user_id, expires_seconds)
         return f"/api/v1/crop-intelligence/media/{object_key}?uid={user_id}&exp={exp}&sig={sig}"

@@ -154,6 +154,7 @@ def seed() -> None:
                     "precautions_title": "Precautions & Verified Advisories",
                     "source_link": "Source",
                     "ask_saathi_crop": "Ask GramSetu Saathi for guidance in Hindi / Marathi / English",
+                    "delete_check": "Delete",
                 },
             },
             {
@@ -263,6 +264,7 @@ def seed() -> None:
                     "precautions_title": "सावधानियां और सत्यापित सलाह",
                     "source_link": "स्रोत",
                     "ask_saathi_crop": "हिन्दी / मराठी / अंग्रेज़ी में सलाह के लिए ग्रामसेतु साथी से पूछें",
+                    "delete_check": "हटाएं",
                 },
             },
             {
@@ -372,6 +374,7 @@ def seed() -> None:
                     "precautions_title": "खबरदारी आणि सत्यापित सल्ला",
                     "source_link": "स्रोत",
                     "ask_saathi_crop": "मराठी / हिन्दी / इंग्रजीमध्ये मार्गदर्शनासाठी ग्रामसेतू साथीला विचारा",
+                    "delete_check": "हटवा",
                 },
             },
         ]

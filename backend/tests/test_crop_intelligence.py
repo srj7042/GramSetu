@@ -82,6 +82,13 @@ def test_crop_upload_validation_and_model_unavailable(client: TestClient):
     assert esc.status_code == 201
     assert esc.json()["status"] == "open"
 
+    # Delete diagnosis works
+    del_resp = client.delete(f"/api/v1/crop-intelligence/history/{body['id']}")
+    assert del_resp.status_code == 204
+    hist_after = client.get("/api/v1/crop-intelligence/history")
+    assert hist_after.status_code == 200
+    assert hist_after.json() == []
+
 
 def test_unsupported_crop_and_low_confidence_onnx(client: TestClient, tmp_path):
     _register_and_login(client, "9800000021")
