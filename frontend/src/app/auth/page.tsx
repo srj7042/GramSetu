@@ -96,12 +96,17 @@ function AuthFormInner() {
 
       <main className="flex-1 px-4 py-6">
         <div className="max-w-md mx-auto space-y-5">
-          <section aria-label="Language selection" className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#14452B]">
+          <section aria-label="Language selection" className="bg-white rounded-xl border-2 border-[#D4CEC0] p-4 space-y-2">
+            <label htmlFor="auth-language" className="flex items-center gap-2 text-sm font-bold text-[#14452B]">
               <Languages className="w-4 h-4" />
               <span>Language / भाषा / भाषा निवडा</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
+            </label>
+            <select
+              id="auth-language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-base font-bold text-[#18211B]"
+            >
               {(languages.length
                 ? languages
                 : [
@@ -110,21 +115,11 @@ function AuthFormInner() {
                     { code: "en", name_native: "English", name_english: "English" },
                   ]
               ).map((l) => (
-                <button
-                  key={l.code}
-                  type="button"
-                  onClick={() => setLang(l.code)}
-                  className={`min-h-[52px] py-2 px-2 rounded-xl border-2 text-center font-bold transition-colors ${
-                    lang === l.code
-                      ? "bg-[#14452B] text-[#F9F7F1] border-[#14452B]"
-                      : "bg-white text-[#18211B] border-[#D4CEC0] hover:border-[#14452B]"
-                  }`}
-                >
-                  <div className="text-sm leading-snug">{l.name_native}</div>
-                  <div className="text-[11px] opacity-80">{l.name_english}</div>
-                </button>
+                <option key={l.code} value={l.code}>
+                  {l.name_native} ({l.name_english})
+                </option>
               ))}
-            </div>
+            </select>
           </section>
 
           <section className="bg-white rounded-xl border-2 border-[#D4CEC0] p-5 space-y-4">
