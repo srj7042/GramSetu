@@ -61,6 +61,7 @@ export default function SchemesPage() {
 
   const [sectorFilter, setSectorFilter] = useState<string>("");
   const [levelFilter, setLevelFilter] = useState<string>("");
+  const [stateFilter, setStateFilter] = useState<string>("");
   const [beneficiaryFilter, setBeneficiaryFilter] = useState<string>("");
   const [eligFilter, setEligFilter] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -85,6 +86,7 @@ export default function SchemesPage() {
     const params = new URLSearchParams();
     if (sectorFilter) params.set("sector", sectorFilter);
     if (levelFilter) params.set("level", levelFilter);
+    if (stateFilter.trim()) params.set("state", stateFilter.trim());
     if (beneficiaryFilter) params.set("beneficiary_type", beneficiaryFilter);
     if (searchQuery.trim()) params.set("q", searchQuery.trim());
     if (showUnverified) {
@@ -94,7 +96,7 @@ export default function SchemesPage() {
     apiFetch<SchemeSummary[]>(`/api/v1/schemes?${params.toString()}`)
       .then(setSchemes)
       .catch(() => undefined);
-  }, [sectorFilter, levelFilter, beneficiaryFilter, searchQuery, showUnverified]);
+  }, [sectorFilter, levelFilter, stateFilter, beneficiaryFilter, searchQuery, showUnverified]);
 
   async function runMatch() {
     setMatching(true);
@@ -142,14 +144,24 @@ export default function SchemesPage() {
 
         {/* Multi-Sector & Beneficiary Filters */}
         <section className="bg-white rounded-xl border-2 border-[#D4CEC0] p-3.5 space-y-3">
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#46544B] absolute left-3 top-3" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#46544B] absolute left-3 top-3" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search schemes or departments..."
+                className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-sm"
+              />
+            </div>
             <input
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search schemes or departments..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-sm"
+              aria-label="Filter by state or UT"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
+              placeholder="Filter by State / UT (e.g. Maharashtra, Delhi)"
+              className="w-full px-3 py-2 rounded-lg border border-[#D4CEC0] bg-[#F9F7F1] text-sm"
             />
           </div>
 
