@@ -35,6 +35,15 @@ app.add_middleware(
 )
 
 
+@app.get("/", tags=["health"])
+def root():
+    return {
+        "service": "GramSetu API",
+        "docs": "/api/v1/docs",
+        "ui": "http://127.0.0.1:3000",
+    }
+
+
 @app.get("/health", tags=["health"])
 def health():
     return {"status": "ok", "service": "gramsetu-backend"}
