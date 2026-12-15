@@ -22,6 +22,7 @@ frontend/.turbo/
 backend/storage/
 backend/models/*.onnx
 backend/models/*.pt
+GramSetu-Dataset/
 
 # OS
 .DS_Store
