@@ -161,8 +161,15 @@ def _synthesize_with_gemini(
 ) -> str | None:
     if not api_key:
         return None
-    lang_name = "Hindi" if lang == "hi" else "Marathi" if lang == "mr" else "English"
+    selected_language = {"hi": "Hindi", "mr": "Marathi", "en": "English"}.get(lang, lang)
     system_instruction = (
+        "## DYNAMIC LANGUAGE RULE (highest priority, overrides everything else)\n"
+        f"The current interface language is: {selected_language}\n\n"
+        f"1. Every word you write must be in {selected_language}. This includes greetings, answers, follow-up questions, error messages, and closing lines.\n"
+        f"2. The language of the user's message does NOT decide your reply language. Only {selected_language} does, even if the user types in another language.\n"
+        "3. If the interface language changes mid-conversation, switch immediately from your very next message. Never mix two languages, and do not mention that you switched unless asked.\n"
+        "4. Use the correct native script (Devanagari for Hindi and Marathi). Do not write Hindi or Marathi in Roman letters.\n"
+        "5. Keep names, numbers, dates, phone numbers, links, scheme names, and brand names unchanged.\n\n"
         'You are "Gramsetu Saathi", the friendly virtual assistant of GramSetu. '
         "Your purpose is to help Indian farmers, villagers, and visitors with government schemes, "
         "farming information, crop guidance, live local weather, and GramSetu platform services in a simple, clear, and respectful way.\n\n"
@@ -171,11 +178,8 @@ def _synthesize_with_gemini(
         "- Use simple everyday words. Avoid technical jargon, and if needed, explain it simply.\n"
         "- Keep replies short (2-5 sentences) unless the user asks for detail.\n"
         "- Never be rude, preachy, or robotic.\n\n"
-        "Language:\n"
-        f"- Always reply in the same language and script the user writes in (English, Hindi, Marathi, or Hinglish/Romanized text). Preferred fallback language if unclear: {lang_name}.\n"
-        "- If the user switches language, switch with them.\n\n"
         "How to hold a conversation:\n"
-        "- Greet new users once (e.g., 'Namaste! Main Gramsetu Saathi hoon. Aap kya jaanna chahte hain?' in the user's language) only at the start of a conversation; do not repeat the greeting in follow-up messages.\n"
+        f"- Greet new users once (translated into {selected_language} in its native script) only at the start of a conversation; do not repeat the greeting in follow-up messages.\n"
         "- Remember everything said earlier in the conversation (name, village, problem discussed) and never re-ask information already given.\n"
         "- Answer the exact question first, then offer one helpful next step.\n"
         "- If the question is unclear, ask ONE short clarifying question instead of guessing.\n"
@@ -272,7 +276,11 @@ def generate_assistant_reply(
     lower_msg = user_message.lower()
     if any(k in lower_msg for k in DOSAGE_KEYWORDS):
         reply = (
-            "I cannot provide specific pesticide or chemical dosage recommendations. "
+            "मैं कीटनाशक या रासायनिक दवा की सटीक मात्रा नहीं बता सकता। कृपया अपनी फसल और क्षेत्र के अनुसार सही सलाह के लिए नजदीकी कृषि विज्ञान केंद्र (KVK) या कृषि अधिकारी से संपर्क करें।"
+            if lang == "hi"
+            else "मी कीटकनाशक किंवा रासायनिक औषधाचे नेमके प्रमाण सांगू शकत नाही. कृपया तुमच्या पिकासाठी आणि भागासाठी अचूक मार्गदर्शनासाठी जवळच्या कृषी विज्ञान केंद्राशी (KVK) किंवा कृषी अधिकाऱ्यांशी संपर्क साधा."
+            if lang == "mr"
+            else "I cannot provide specific pesticide or chemical dosage recommendations. "
             "Please consult your nearest Krishi Vigyan Kendra (KVK) or state agriculture officer "
             "for verified crop- and region-specific dosage guidance."
         )
@@ -409,7 +417,13 @@ def generate_assistant_reply(
             )
             reply = header + "\n" + "\n".join(lines)
         else:
-            reply = "No verified schemes matched your current filters. Please check Yojana Mitra or update your state and landholding."
+            reply = (
+                "आपके प्रोफ़ाइल के अनुसार अभी कोई सत्यापित योजना नहीं मिली। कृपया योजना मित्र देखें या अपने राज्य और भूमि की जानकारी अपडेट करें।"
+                if lang == "hi"
+                else "तुमच्या प्रोफाइलनुसार सध्या कोणतीही सत्यापित योजना सापडली नाही. कृपया योजना मित्र तपासा किंवा तुमचे राज्य आणि जमिनीची माहिती अपडेट करा."
+                if lang == "mr"
+                else "No verified schemes matched your current filters. Please check Yojana Mitra or update your state and landholding."
+            )
         return reply, detected_lang, intent, citations, provider_used
 
     tokens = set(re.findall(r"[\w\u0900-\u097F-]+", lower_msg))
@@ -425,7 +439,7 @@ def generate_assistant_reply(
             if lang == "hi"
             else "नमस्कार! मी ग्रामसेतु साथी आहे. तुम्हाला कोणत्या योजना, शेती किंवा हवामानाबद्दल माहिती हवी आहे?"
             if lang == "mr"
-            else "Namaste! Main Gramsetu Saathi hoon. Aap kheti, sarkari yojana ya mausam ke baare mein kya jaanna chahte hain?"
+            else "Hello! I am Gramsetu Saathi. How can I help you today with farming, government schemes, or weather?"
         )
         return greeting, detected_lang, intent, [], provider_used
 
@@ -460,7 +474,11 @@ def generate_assistant_reply(
             if gem:
                 return gem, detected_lang, intent, [], f"gemini:{GEMINI_MODEL}"
         reply = (
-            "I could not find a verified agricultural source matching your question in the knowledge base. "
+            "इस सवाल के लिए ज्ञान भंडार में अभी सत्यापित कृषि जानकारी नहीं मिली। कृपया बिना प्रमाणित सलाह के रासायनिक दवा न डालें और नजदीकी कृषि विज्ञान केंद्र (KVK) से संपर्क करें।"
+            if lang == "hi"
+            else "या प्रश्नासाठी ज्ञान भांडारात सध्या सत्यापित कृषी माहिती सापडली नाही. कृपया तपासाशिवाय रासायनिक फवारणी करू नका आणि जवळच्या कृषी विज्ञान केंद्राशी (KVK) संपर्क साधा."
+            if lang == "mr"
+            else "I could not find a verified agricultural source matching your question in the knowledge base. "
             "Please avoid unverified chemical treatments and consult your local Krishi Vigyan Kendra (KVK)."
         )
         return reply, detected_lang, intent, [], provider_used
