@@ -47,7 +47,7 @@ function AuthFormInner() {
             preferred_language: lang,
           }),
         });
-        await refreshUser();
+        void refreshUser();
         router.push("/onboarding");
       } else {
         const loggedIn = await apiFetch<{ role: string; onboarding_completed: boolean }>(
@@ -57,7 +57,7 @@ function AuthFormInner() {
             body: JSON.stringify({ identifier: identifier.trim(), password }),
           }
         );
-        await refreshUser();
+        void refreshUser();
         if (loggedIn.role === "admin") router.push("/admin/schemes");
         else if (!loggedIn.onboarding_completed) router.push("/onboarding");
         else router.push("/dashboard");
