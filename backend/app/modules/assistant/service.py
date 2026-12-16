@@ -16,25 +16,62 @@ def _fetch_open_meteo_weather(
     geocoding_base_url: str,
     district: str | None,
     state: str | None,
+    village: str | None = None,
 ) -> dict | None:
     if not weather_base_url:
         return None
-    query_place = (district or state or "New Delhi").strip()
+    parts = [p.strip() for p in (village, district, state) if p and p.strip()]
+    if not parts:
+        return {"missing_location": True}
+    query_place = (district or village or state or "").strip()
     try:
         with httpx.Client(timeout=8.0) as client:
+            lat = None
+            lon = None
+            resolved_name = ", ".join(parts) + ", India"
+
+            # 1. Try Open-Meteo Geocoding scoped to India
             geo = client.get(
                 f"{geocoding_base_url.rstrip('/')}/search",
-                params={"name": query_place, "count": 1, "language": "en", "format": "json"},
+                params={
+                    "name": query_place,
+                    "count": 5,
+                    "language": "en",
+                    "format": "json",
+                    "countryCode": "IN",
+                },
             )
-            lat, lon, resolved_name = 28.6139, 77.2090, "New Delhi, India"
-            if geo.status_code == 200:
-                results = geo.json().get("results") or []
-                if results:
-                    lat = results[0]["latitude"]
-                    lon = results[0]["longitude"]
-                    resolved_name = ", ".join(
-                        p for p in [results[0].get("name"), results[0].get("admin1"), results[0].get("country")] if p
-                    )
+            results = (geo.json().get("results") or []) if geo.status_code == 200 else []
+            if results:
+                chosen = results[0]
+                if state:
+                    state_lower = state.strip().lower()
+                    for r in results:
+                        if state_lower in (r.get("admin1") or "").lower():
+                            chosen = r
+                            break
+                lat = chosen["latitude"]
+                lon = chosen["longitude"]
+                resolved_name = ", ".join(
+                    p for p in [chosen.get("name"), chosen.get("admin1"), chosen.get("country")] if p
+                )
+
+            # 2. Fallback to OpenStreetMap Nominatim for Indian districts/villages (e.g. Raigad)
+            if lat is None or lon is None:
+                nom_query = ", ".join(parts) + ", India"
+                nom = client.get(
+                    "https://nominatim.openstreetmap.org/search",
+                    params={"q": nom_query, "format": "json", "limit": 1},
+                    headers={"User-Agent": "GramSetu/1.0"},
+                )
+                nom_res = nom.json() if nom.status_code == 200 else []
+                if nom_res:
+                    lat = float(nom_res[0]["lat"])
+                    lon = float(nom_res[0]["lon"])
+                    resolved_name = nom_res[0].get("display_name") or nom_query
+
+            if lat is None or lon is None:
+                return None
 
             fc = client.get(
                 f"{weather_base_url.rstrip('/')}/forecast",
@@ -162,7 +199,18 @@ def generate_assistant_reply(
             settings.GEOCODING_API_BASE_URL,
             farmer.district,
             farmer.state,
+            farmer.village,
         )
+        if wx and wx.get("missing_location"):
+            reply = (
+                "कृपया अपने प्रोफ़ाइल में राज्य और ज़िला अपडेट करें ताकि आपके क्षेत्र का लाइव मौसम दिखाया जा सके।"
+                if lang == "hi"
+                else "तुमच्या क्षेत्राचे थेट हवामान पाहण्यासाठी कृपया तुमच्या प्रोफाइलमध्ये राज्य आणि जिल्हा अपडेट करा."
+                if lang == "mr"
+                else "Please update your State and District in your Profile so I can fetch live weather for your area."
+            )
+            return reply, detected_lang, intent, [], provider_used
+
         if wx and wx.get("temperature_c") is not None:
             wx_summary = (
                 f"Location: {wx['location']}\n"
