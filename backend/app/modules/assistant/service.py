@@ -162,6 +162,41 @@ def _query_nominatim(nom_query: str) -> tuple[float, float, str] | None:
     return None
 
 
+def _fetch_wttr_weather(place_query: str) -> dict | None:
+    try:
+        from urllib.parse import quote
+
+        resp = _HTTP_CLIENT.get(
+            f"https://wttr.in/{quote(place_query)}?format=j1",
+            headers={"User-Agent": "GramSetu/1.0"},
+        )
+        if resp.status_code != 200:
+            logger.warning("wttr.in failed %s for %s", resp.status_code, place_query)
+            return None
+        data = resp.json()
+        cur = (data.get("current_condition") or [{}])[0]
+        if cur.get("temp_C") is None:
+            return None
+        area = (data.get("nearest_area") or [{}])[0]
+        area_name = ((area.get("areaName") or [{}])[0]).get("value")
+        region = ((area.get("region") or [{}])[0]).get("value")
+        country = ((area.get("country") or [{}])[0]).get("value")
+        resolved = ", ".join(p for p in (area_name, region, country) if p) or place_query
+        return {
+            "location": resolved,
+            "latitude": float(area.get("latitude") or 0.0),
+            "longitude": float(area.get("longitude") or 0.0),
+            "temperature_c": float(cur["temp_C"]),
+            "humidity_pct": int(cur.get("humidity") or 0),
+            "wind_kmh": float(cur.get("windspeedKmph") or 0.0),
+            "precipitation_mm": float(cur.get("precipMM") or 0.0),
+            "time": cur.get("observation_time"),
+        }
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        logger.warning("wttr.in error for %s: %s", place_query, exc)
+        return None
+
+
 def _fetch_open_meteo_weather(
     weather_base_url: str,
     geocoding_base_url: str,
@@ -195,6 +230,7 @@ def _fetch_open_meteo_weather(
             return dict(cached[1])
 
     t0 = time.perf_counter()
+    result: dict | None = None
     try:
         lat = None
         lon = None
@@ -211,6 +247,8 @@ def _fetch_open_meteo_weather(
                 "countryCode": "IN",
             },
         )
+        if geo.status_code != 200:
+            logger.warning("Open-Meteo geo failed %s for %s", geo.status_code, query_place)
         results = (geo.json().get("results") or []) if geo.status_code == 200 else []
         if results:
             chosen = results[0]
@@ -242,41 +280,44 @@ def _fetch_open_meteo_weather(
                             lat, lon, resolved_name = hit
                             break
 
-        if lat is None or lon is None:
-            return None
+        if lat is not None and lon is not None:
+            fc = _HTTP_CLIENT.get(
+                f"{weather_base_url.rstrip('/')}/forecast",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation",
+                    "forecast_days": 1,
+                    "timezone": "auto",
+                },
+            )
+            if fc.status_code == 200:
+                cur = (fc.json().get("current") or {})
+                if cur.get("temperature_2m") is not None:
+                    result = {
+                        "location": resolved_name,
+                        "latitude": lat,
+                        "longitude": lon,
+                        "temperature_c": cur.get("temperature_2m"),
+                        "humidity_pct": cur.get("relative_humidity_2m"),
+                        "wind_kmh": cur.get("wind_speed_10m"),
+                        "precipitation_mm": cur.get("precipitation"),
+                        "time": cur.get("time"),
+                    }
+            else:
+                logger.warning("Open-Meteo forecast failed %s", fc.status_code)
+    except httpx.HTTPError as exc:
+        logger.warning("Open-Meteo HTTP error for %s: %s", query_place, exc)
 
-        fc = _HTTP_CLIENT.get(
-            f"{weather_base_url.rstrip('/')}/forecast",
-            params={
-                "latitude": lat,
-                "longitude": lon,
-                "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation",
-                "forecast_days": 1,
-                "timezone": "auto",
-            },
-        )
-        if fc.status_code != 200:
-            return None
-        data = fc.json()
-        cur = data.get("current") or {}
-        if cur.get("temperature_2m") is None:
-            return None
-        result = {
-            "location": resolved_name,
-            "latitude": lat,
-            "longitude": lon,
-            "temperature_c": cur.get("temperature_2m"),
-            "humidity_pct": cur.get("relative_humidity_2m"),
-            "wind_kmh": cur.get("wind_speed_10m"),
-            "precipitation_mm": cur.get("precipitation"),
-            "time": cur.get("time"),
-        }
+    # 3. Cloud-friendly fallback (wttr.in) if Open-Meteo is rate-limited or unreachable
+    if result is None:
+        result = _fetch_wttr_weather(", ".join(parts) + ", India")
+
+    if result is not None:
         with _WEATHER_CACHE_LOCK:
             _WEATHER_CACHE[cache_key] = (time.monotonic(), dict(result))
         logger.info("weather_fetch_ms=%.1f cache=miss place=%s", (time.perf_counter() - t0) * 1000, query_place)
-        return result
-    except httpx.HTTPError:
-        return None
+    return result
 
 
 # --------------------------------------------------------------------------
