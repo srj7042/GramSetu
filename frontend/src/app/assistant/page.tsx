@@ -113,7 +113,7 @@ export default function AssistantPage() {
   }
 
   return (
-    <MobileShell title={t("assistant", "GramSetu Saathi")} subtitle={t("cap_saathi_tag", "HI • MR • EN")}>
+    <MobileShell title={t("assistant", "GramSetu Saathi")} subtitle="">
       <div className="space-y-4">
         {voiceStatus && (
           <div className="text-xs font-semibold bg-[#EFECE3] border border-[#D4CEC0] rounded-lg px-3.5 py-2 text-[#18211B]">

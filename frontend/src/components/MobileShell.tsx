@@ -46,9 +46,15 @@ export function MobileShell({
               <div className="font-extrabold text-lg leading-tight tracking-tight truncate">
                 {title || "GramSetu"}
               </div>
-              <div className="text-xs text-[#D5E6DC] truncate tabular-nums">
-                {subtitle || user?.full_name || t("tagline", "Your Farm. Your Benefits. Your Language.")}
-              </div>
+              {(subtitle === undefined
+                ? user?.full_name || t("tagline", "Your Farm. Your Benefits. Your Language.")
+                : subtitle) && (
+                <div className="text-xs text-[#D5E6DC] truncate tabular-nums">
+                  {subtitle === undefined
+                    ? user?.full_name || t("tagline", "Your Farm. Your Benefits. Your Language.")
+                    : subtitle}
+                </div>
+              )}
             </div>
           </Link>
 
