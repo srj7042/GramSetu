@@ -155,6 +155,8 @@ def seed() -> None:
                     "source_link": "Source",
                     "ask_saathi_crop": "Ask GramSetu Saathi for guidance in Hindi / Marathi / English",
                     "delete_check": "Delete",
+                    "new_conversation": "+ New Chat",
+                    "previous_conversations": "Previous Conversations",
                 },
             },
             {
@@ -265,6 +267,8 @@ def seed() -> None:
                     "source_link": "स्रोत",
                     "ask_saathi_crop": "हिन्दी / मराठी / अंग्रेज़ी में सलाह के लिए ग्रामसेतु साथी से पूछें",
                     "delete_check": "हटाएं",
+                    "new_conversation": "+ नई बातचीत",
+                    "previous_conversations": "पुरानी बातचीत",
                 },
             },
             {
@@ -375,6 +379,8 @@ def seed() -> None:
                     "source_link": "स्रोत",
                     "ask_saathi_crop": "मराठी / हिन्दी / इंग्रजीमध्ये मार्गदर्शनासाठी ग्रामसेतू साथीला विचारा",
                     "delete_check": "हटवा",
+                    "new_conversation": "+ नवीन संवाद",
+                    "previous_conversations": "मागील संवाद",
                 },
             },
         ]

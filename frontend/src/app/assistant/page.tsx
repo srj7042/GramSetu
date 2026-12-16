@@ -27,8 +27,16 @@ interface VoiceStatus {
   message: string;
 }
 
+interface ConversationItem {
+  id: string;
+  title: string;
+  language: string;
+  created_at: string;
+}
+
 export default function AssistantPage() {
   const { lang, t } = useApp();
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -36,21 +44,37 @@ export default function AssistantPage() {
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
 
+  function refreshConversations() {
+    apiFetch<ConversationItem[]>("/api/v1/assistant/conversations")
+      .then(setConversations)
+      .catch(() => undefined);
+  }
+
   useEffect(() => {
     apiFetch<VoiceStatus>("/api/v1/language/voice-status").then(setVoiceStatus).catch(() => undefined);
-    apiFetch<{ id: string }[]>("/api/v1/assistant/conversations")
-      .then((convs) => {
-        if (convs.length > 0) {
-          setConversationId(convs[0].id);
-          return apiFetch<ChatMessage[]>(`/api/v1/assistant/conversations/${convs[0].id}/messages`);
-        }
-        return [];
-      })
-      .then((msgs) => {
-        if (msgs) setMessages(msgs);
-      })
-      .catch(() => undefined);
+    refreshConversations();
   }, []);
+
+  async function selectConversation(id: string) {
+    if (!id) {
+      setConversationId(null);
+      setMessages([]);
+      return;
+    }
+    setConversationId(id);
+    try {
+      const msgs = await apiFetch<ChatMessage[]>(`/api/v1/assistant/conversations/${id}/messages`);
+      setMessages(msgs);
+    } catch {
+      setMessages([]);
+    }
+  }
+
+  function startNewConversation() {
+    setConversationId(null);
+    setMessages([]);
+    setInput("");
+  }
 
   function startVoiceInput() {
     const SpeechRec =
@@ -107,6 +131,7 @@ export default function AssistantPage() {
       });
       setConversationId(res.conversation_id);
       setMessages((prev) => [...prev, res.user_message, res.assistant_message]);
+      refreshConversations();
     } finally {
       setSending(false);
     }
@@ -115,6 +140,34 @@ export default function AssistantPage() {
   return (
     <MobileShell title={t("assistant", "GramSetu Saathi")} subtitle="">
       <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={startNewConversation}
+            className="min-h-[40px] px-3.5 py-2 rounded-lg bg-[#14452B] text-[#F9F7F1] text-xs font-extrabold shrink-0"
+          >
+            {t("new_conversation", "+ New Chat")}
+          </button>
+
+          {conversations.length > 0 && (
+            <select
+              aria-label={t("previous_conversations", "Previous Conversations")}
+              value={conversationId || ""}
+              onChange={(e) => selectConversation(e.target.value)}
+              className="flex-1 min-w-[180px] min-h-[40px] px-3 py-2 rounded-lg border border-[#D4CEC0] bg-white text-xs font-bold text-[#18211B]"
+            >
+              <option value="">
+                {t("previous_conversations", "Previous Conversations")} ({conversations.length})
+              </option>
+              {conversations.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
         {voiceStatus && (
           <div className="text-xs font-semibold bg-[#EFECE3] border border-[#D4CEC0] rounded-lg px-3.5 py-2 text-[#18211B]">
             Voice Mode: <span className="font-extrabold">{voiceStatus.active_provider.replace(/_/g, " ")}</span> — {voiceStatus.message}
