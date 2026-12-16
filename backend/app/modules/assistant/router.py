@@ -87,8 +87,19 @@ def chat(
         db.add(conv)
         db.flush()
 
+    prior_messages: list[dict] = []
+    if payload.conversation_id:
+        recent = (
+            db.query(Message)
+            .filter(Message.conversation_id == conv.id)
+            .order_by(Message.created_at.desc())
+            .limit(10)
+            .all()
+        )
+        prior_messages = [{"role": m.role, "content": m.content} for m in reversed(recent)]
+
     reply_text, detected_lang, intent, citations, provider_used = generate_assistant_reply(
-        db, farmer, payload.message, payload.preferred_language
+        db, farmer, payload.message, payload.preferred_language, history=prior_messages
     )
 
     user_msg = Message(

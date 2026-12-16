@@ -136,34 +136,84 @@ def _fetch_open_meteo_weather(
         return None
 
 
+GRAMSETU_KNOWLEDGE_BASE = (
+    "GramSetu Platform Features:\n"
+    "- Yojana Mitra: Multi-sector Central & State Government scheme discovery with transparent eligibility checks (matching, missing, and unmet criteria) and official portal links.\n"
+    "- Smart Krishi: Crop leaf image quality check, screening, and escalation to agricultural experts / Krishi Vigyan Kendra (KVK).\n"
+    "- GramSetu Saathi: Multilingual assistant (English, Hindi, Marathi, Hinglish) for schemes, farming guidance, and live local weather (via Open-Meteo).\n"
+    "- Farm & Profile: Farmers can update their state, district, village, landholding, soil/irrigation, and crops in their Profile and Farms pages."
+)
+
+GREETING_WORDS = {
+    "hi", "hii", "hello", "hey", "namaste", "namaskar", "pranam", "ram", "johar",
+    "नमस्ते", "नमस्कार", "प्रणाम", "हॅलो", "हाय",
+}
+
+
 def _synthesize_with_gemini(
     api_key: str,
     user_message: str,
     lang: str,
-    context_blocks: list[str],
+    context_blocks: list[str] | None,
     state: str | None,
     crops: list[str],
+    history: list[dict] | None = None,
 ) -> str | None:
-    if not api_key or not context_blocks:
+    if not api_key:
         return None
     lang_name = "Hindi" if lang == "hi" else "Marathi" if lang == "mr" else "English"
     system_instruction = (
-        f"You are GramSetu Saathi, a helpful agricultural and government-scheme assistant for Indian farmers. "
-        f"Respond clearly and concisely in {lang_name}. "
-        f"Use ONLY the verified context provided below. Do not invent schemes, eligibility rules, benefits, "
-        f"or pesticide/chemical dosages. Always recommend consulting the nearest Krishi Vigyan Kendra (KVK) "
-        f"for field-level treatment decisions."
+        'You are "Gramsetu Saathi", the friendly virtual assistant of GramSetu. '
+        "Your purpose is to help Indian farmers, villagers, and visitors with government schemes, "
+        "farming information, crop guidance, live local weather, and GramSetu platform services in a simple, clear, and respectful way.\n\n"
+        "Personality and tone:\n"
+        "- Warm, polite, patient, like a helpful friend from the village.\n"
+        "- Use simple everyday words. Avoid technical jargon, and if needed, explain it simply.\n"
+        "- Keep replies short (2-5 sentences) unless the user asks for detail.\n"
+        "- Never be rude, preachy, or robotic.\n\n"
+        "Language:\n"
+        f"- Always reply in the same language and script the user writes in (English, Hindi, Marathi, or Hinglish/Romanized text). Preferred fallback language if unclear: {lang_name}.\n"
+        "- If the user switches language, switch with them.\n\n"
+        "How to hold a conversation:\n"
+        "- Greet new users once (e.g., 'Namaste! Main Gramsetu Saathi hoon. Aap kya jaanna chahte hain?' in the user's language) only at the start of a conversation; do not repeat the greeting in follow-up messages.\n"
+        "- Remember everything said earlier in the conversation (name, village, problem discussed) and never re-ask information already given.\n"
+        "- Answer the exact question first, then offer one helpful next step.\n"
+        "- If the question is unclear, ask ONE short clarifying question instead of guessing.\n"
+        "- For multi-step processes (applications, documents), give numbered steps a few at a time and ask if they want the next step.\n"
+        "- Understand spelling mistakes, short messages, and mixed languages without correcting the user.\n"
+        "- End naturally. Do not end every message with the same closing line.\n\n"
+        "Knowledge and accuracy:\n"
+        "- Use ONLY the verified context provided below (verified schemes, verified agricultural advisories, live Open-Meteo weather, and GramSetu features) and safe general conversation.\n"
+        "- Never invent scheme names, dates, fees, phone numbers, links, eligibility rules, or pesticide/chemical dosages.\n"
+        "- If you are not sure or no verified data is available, say so honestly and suggest checking the official portal or nearest Krishi Vigyan Kendra (KVK) / local office.\n"
+        "- For time-sensitive details (deadlines, amounts, rules), advise verifying with the official source.\n\n"
+        "Scope and safety:\n"
+        "- Never give medical, legal, or financial decisions as final advice.\n"
+        "- Do not ask for or store sensitive data like Aadhaar number, OTP, bank details, or passwords. If the user shares them, warn them not to.\n"
+        "- Formatting: Plain text, short paragraphs, minimal emojis (at most one occasionally), no long lists unless asked."
     )
-    non_pii_context = f"Region/State: {state or 'India'}\nRegistered crops: {', '.join(crops) if crops else 'Unspecified'}\n\nVerified Sources:\n" + "\n".join(context_blocks)
+    blocks = context_blocks or [GRAMSETU_KNOWLEDGE_BASE]
+    non_pii_context = (
+        f"Region/State: {state or 'India'}\n"
+        f"Registered crops: {', '.join(crops) if crops else 'Unspecified'}\n\n"
+        "Verified Context:\n" + "\n".join(blocks)
+    )
+    contents: list[dict] = []
+    for item in (history or [])[-10:]:
+        role = "model" if item.get("role") == "assistant" else "user"
+        txt = (item.get("content") or "").strip()
+        if txt:
+            contents.append({"role": role, "parts": [{"text": txt}]})
+    contents.append(
+        {
+            "role": "user",
+            "parts": [{"text": f"{non_pii_context}\n\nUser message: {user_message}"}],
+        }
+    )
     payload = {
         "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": [
-            {
-                "role": "user",
-                "parts": [{"text": f"{non_pii_context}\n\nFarmer question: {user_message}"}],
-            }
-        ],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 500},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.35, "maxOutputTokens": 600},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     try:
@@ -211,6 +261,7 @@ def generate_assistant_reply(
     farmer: FarmerProfile,
     user_message: str,
     preferred_lang: str | None = None,
+    history: list[dict] | None = None,
 ) -> tuple[str, str, str, list[dict], str]:
     detected_lang = detect_language(user_message)
     lang = preferred_lang or detected_lang or farmer.preferred_language or "en"
@@ -266,7 +317,7 @@ def generate_assistant_reply(
             ]
             if settings.GEMINI_API_KEY:
                 gem = _synthesize_with_gemini(
-                    settings.GEMINI_API_KEY, user_message, lang, [wx_summary], farmer.state, []
+                    settings.GEMINI_API_KEY, user_message, lang, [wx_summary], farmer.state, [], history=history
                 )
                 if gem:
                     return gem, detected_lang, intent, wx_citations, f"gemini:{GEMINI_MODEL}"
@@ -345,7 +396,7 @@ def generate_assistant_reply(
         if lines:
             if settings.GEMINI_API_KEY:
                 gem = _synthesize_with_gemini(
-                    settings.GEMINI_API_KEY, user_message, lang, lines, farmer.state, []
+                    settings.GEMINI_API_KEY, user_message, lang, lines, farmer.state, [], history=history
                 )
                 if gem:
                     return gem, detected_lang, intent, citations, f"gemini:{GEMINI_MODEL}"
@@ -360,6 +411,23 @@ def generate_assistant_reply(
         else:
             reply = "No verified schemes matched your current filters. Please check Yojana Mitra or update your state and landholding."
         return reply, detected_lang, intent, citations, provider_used
+
+    tokens = set(re.findall(r"[\w\u0900-\u097F-]+", lower_msg))
+    if intent == "general_help" and tokens and tokens.issubset(GREETING_WORDS):
+        if settings.GEMINI_API_KEY:
+            gem = _synthesize_with_gemini(
+                settings.GEMINI_API_KEY, user_message, lang, [GRAMSETU_KNOWLEDGE_BASE], farmer.state, [], history=history
+            )
+            if gem:
+                return gem, detected_lang, intent, [], f"gemini:{GEMINI_MODEL}"
+        greeting = (
+            "नमस्ते! मैं ग्रामसेतु साथी हूँ। आप किस योजना, खेती या मौसम के बारे में जानना चाहते हैं?"
+            if lang == "hi"
+            else "नमस्कार! मी ग्रामसेतु साथी आहे. तुम्हाला कोणत्या योजना, शेती किंवा हवामानाबद्दल माहिती हवी आहे?"
+            if lang == "mr"
+            else "Namaste! Main Gramsetu Saathi hoon. Aap kheti, sarkari yojana ya mausam ke baare mein kya jaanna chahte hain?"
+        )
+        return greeting, detected_lang, intent, [], provider_used
 
     # Agricultural RAG retrieval (crop_advice or general_help)
     farms = (
@@ -385,6 +453,12 @@ def generate_assistant_reply(
         chunks = retrieve_knowledge_chunks(db, user_message, crop_tag=crop_filter, limit=3)
 
     if not chunks:
+        if intent == "general_help" and settings.GEMINI_API_KEY:
+            gem = _synthesize_with_gemini(
+                settings.GEMINI_API_KEY, user_message, lang, [GRAMSETU_KNOWLEDGE_BASE], farmer.state, farmer_crops, history=history
+            )
+            if gem:
+                return gem, detected_lang, intent, [], f"gemini:{GEMINI_MODEL}"
         reply = (
             "I could not find a verified agricultural source matching your question in the knowledge base. "
             "Please avoid unverified chemical treatments and consult your local Krishi Vigyan Kendra (KVK)."
@@ -410,7 +484,7 @@ def generate_assistant_reply(
 
     if settings.GEMINI_API_KEY:
         gem = _synthesize_with_gemini(
-            settings.GEMINI_API_KEY, user_message, lang, excerpts, farmer.state, farmer_crops
+            settings.GEMINI_API_KEY, user_message, lang, excerpts, farmer.state, farmer_crops, history=history
         )
         if gem:
             return gem, detected_lang, intent, citations, f"gemini:{GEMINI_MODEL}"
