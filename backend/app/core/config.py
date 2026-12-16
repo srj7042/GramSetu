@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
 
-    WEATHER_API_BASE_URL: str = ""
+    WEATHER_API_BASE_URL: str = "https://api.open-meteo.com/v1"
     GEOCODING_API_BASE_URL: str = "https://geocoding-api.open-meteo.com/v1"
 
     @field_validator("JWT_SECRET", "SIGNED_URL_SECRET")
