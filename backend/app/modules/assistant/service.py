@@ -29,13 +29,14 @@ def _extract_requested_location(user_message: str) -> str | None:
     text = user_message.strip()
     patterns = [
         r"(?:weather|forecast|temperature|rain|humidity)\s+(?:in|of|at|for)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,50})",
-        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|चे|चा)\s+(?:weather|mausam|मौसम|हवामान|बारिश|तापमान)",
-        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:weather|forecast|temperature|mausam|मौसम|हवामान)\b",
-        r"\b(?:weather|forecast|temperature|mausam|मौसम|हवामान)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40})$",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|चे|चा)\s+(?:weather|mausam|havaman|hawaman|मौसम|हवामान|बारिश|तापमान)",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:weather|forecast|temperature|mausam|havaman|hawaman|मौसम|हवामान)\b",
+        r"\b(?:weather|forecast|temperature|mausam|havaman|hawaman|मौसम|हवामान)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40})$",
     ]
     noise = {
         "today", "tomorrow", "now", "right", "please", "what", "is", "the", "tell", "me",
         "show", "give", "my", "area", "here", "current", "live", "aaj", "kya", "hai",
+        "ka", "ki", "ke", "cha", "chi", "che", "kaisa", "kaisi",
         "आज", "अभी", "क्या", "है", "सध्या", "कसा", "आहे",
     }
     for pat in patterns:
@@ -175,7 +176,11 @@ CROP_KEYWORDS = {
     "फसल", "रोग", "कीट", "पत्ती", "गेहूं", "धान", "सोयाबीन", "कापूस", "पीक", "माती",
 }
 DOSAGE_KEYWORDS = {"dosage", "dose", "ml per liter", "spray quantity", "pesticide amount", "मात्रा", "कितना छिड़काव", "औषध प्रमाण"}
-WEATHER_KEYWORDS = {"weather", "rain", "temperature", "forecast", "monsoon", "humidity", "मौसम", "बारिश", "तापमान", "हवामान", "पाऊस"}
+WEATHER_KEYWORDS = {
+    "weather", "rain", "temperature", "temp", "forecast", "monsoon", "humidity", "climate",
+    "mausam", "havaman", "hawaman", "barish", "baarish", "paus",
+    "मौसम", "बारिश", "तापमान", "हवामान", "पाऊस",
+}
 
 
 # --------------------------------------------------------------------------
