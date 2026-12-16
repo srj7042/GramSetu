@@ -16,15 +16,21 @@ def _extract_requested_location(user_message: str) -> str | None:
     patterns = [
         r"(?:weather|forecast|temperature|rain|humidity)\s+(?:in|of|at|for)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,50})",
         r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|चे|चा)\s+(?:weather|mausam|मौसम|हवामान|बारिश|तापमान)",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:weather|forecast|temperature|mausam|मौसम|हवामान)\b",
+        r"\b(?:weather|forecast|temperature|mausam|मौसम|हवामान)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40})$",
     ]
-    noise = {"today", "tomorrow", "now", "right now", "please", "आज", "अभी", "सध्या"}
+    noise = {
+        "today", "tomorrow", "now", "right", "please", "what", "is", "the", "tell", "me",
+        "show", "give", "my", "area", "here", "current", "live", "aaj", "kya", "hai",
+        "आज", "अभी", "क्या", "है", "सध्या", "कसा", "आहे",
+    }
     for pat in patterns:
         m = re.search(pat, text, flags=re.IGNORECASE)
         if m:
             candidate = re.sub(r"[?.!,]+$", "", m.group(1)).strip()
             words = [w for w in candidate.split() if w.lower() not in noise]
             cleaned = " ".join(words).strip()
-            if cleaned and cleaned.lower() not in {"my area", "here", "mera", "mere"}:
+            if cleaned and len(cleaned) >= 2:
                 return cleaned
     return None
 
