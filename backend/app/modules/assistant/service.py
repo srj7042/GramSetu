@@ -11,24 +11,48 @@ from app.modules.language.provider import detect_language
 GEMINI_MODEL = "gemini-2.5-flash"
 
 
+def _extract_requested_location(user_message: str) -> str | None:
+    text = user_message.strip()
+    patterns = [
+        r"(?:weather|forecast|temperature|rain|humidity)\s+(?:in|of|at|for)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,50})",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|चे|चा)\s+(?:weather|mausam|मौसम|हवामान|बारिश|तापमान)",
+    ]
+    noise = {"today", "tomorrow", "now", "right now", "please", "आज", "अभी", "सध्या"}
+    for pat in patterns:
+        m = re.search(pat, text, flags=re.IGNORECASE)
+        if m:
+            candidate = re.sub(r"[?.!,]+$", "", m.group(1)).strip()
+            words = [w for w in candidate.split() if w.lower() not in noise]
+            cleaned = " ".join(words).strip()
+            if cleaned and cleaned.lower() not in {"my area", "here", "mera", "mere"}:
+                return cleaned
+    return None
+
+
 def _fetch_open_meteo_weather(
     weather_base_url: str,
     geocoding_base_url: str,
     district: str | None,
     state: str | None,
     village: str | None = None,
+    explicit_place: str | None = None,
 ) -> dict | None:
     if not weather_base_url:
         return None
-    parts = [p.strip() for p in (village, district, state) if p and p.strip()]
-    if not parts:
-        return {"missing_location": True}
-    query_place = (district or village or state or "").strip()
+    if explicit_place:
+        parts = [explicit_place.strip()]
+        query_place = explicit_place.strip()
+    else:
+        parts = [p.strip() for p in (village, district, state) if p and p.strip()]
+        if not parts:
+            return {"missing_location": True}
+        query_place = (district or village or state or "").strip()
+
     try:
         with httpx.Client(timeout=8.0) as client:
             lat = None
             lon = None
-            resolved_name = ", ".join(parts) + ", India"
+            resolved_name = ", ".join(parts)
 
             # 1. Try Open-Meteo Geocoding scoped to India
             geo = client.get(
@@ -44,7 +68,7 @@ def _fetch_open_meteo_weather(
             results = (geo.json().get("results") or []) if geo.status_code == 200 else []
             if results:
                 chosen = results[0]
-                if state:
+                if not explicit_place and state:
                     state_lower = state.strip().lower()
                     for r in results:
                         if state_lower in (r.get("admin1") or "").lower():
@@ -58,17 +82,21 @@ def _fetch_open_meteo_weather(
 
             # 2. Fallback to OpenStreetMap Nominatim for Indian districts/villages (e.g. Raigad)
             if lat is None or lon is None:
-                nom_query = ", ".join(parts) + ", India"
-                nom = client.get(
-                    "https://nominatim.openstreetmap.org/search",
-                    params={"q": nom_query, "format": "json", "limit": 1},
-                    headers={"User-Agent": "GramSetu/1.0"},
-                )
-                nom_res = nom.json() if nom.status_code == 200 else []
-                if nom_res:
-                    lat = float(nom_res[0]["lat"])
-                    lon = float(nom_res[0]["lon"])
-                    resolved_name = nom_res[0].get("display_name") or nom_query
+                nom_candidates = [", ".join(parts) + ", India"]
+                if not explicit_place and district and state:
+                    nom_candidates.append(f"{district.strip()}, {state.strip()}, India")
+                for nom_query in nom_candidates:
+                    nom = client.get(
+                        "https://nominatim.openstreetmap.org/search",
+                        params={"q": nom_query, "format": "json", "limit": 1},
+                        headers={"User-Agent": "GramSetu/1.0"},
+                    )
+                    nom_res = nom.json() if nom.status_code == 200 else []
+                    if nom_res:
+                        lat = float(nom_res[0]["lat"])
+                        lon = float(nom_res[0]["lon"])
+                        resolved_name = nom_res[0].get("display_name") or nom_query
+                        break
 
             if lat is None or lon is None:
                 return None
@@ -194,12 +222,14 @@ def generate_assistant_reply(
         return reply, detected_lang, intent, [], provider_used
 
     if intent == "weather_query":
+        explicit_place = _extract_requested_location(user_message)
         wx = _fetch_open_meteo_weather(
             settings.WEATHER_API_BASE_URL,
             settings.GEOCODING_API_BASE_URL,
             farmer.district,
             farmer.state,
             farmer.village,
+            explicit_place=explicit_place,
         )
         if wx and wx.get("missing_location"):
             reply = (
