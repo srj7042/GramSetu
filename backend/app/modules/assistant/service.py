@@ -11,6 +11,60 @@ from app.modules.language.provider import detect_language
 GEMINI_MODEL = "gemini-2.5-flash"
 
 
+def _fetch_open_meteo_weather(
+    weather_base_url: str,
+    geocoding_base_url: str,
+    district: str | None,
+    state: str | None,
+) -> dict | None:
+    if not weather_base_url:
+        return None
+    query_place = (district or state or "New Delhi").strip()
+    try:
+        with httpx.Client(timeout=8.0) as client:
+            geo = client.get(
+                f"{geocoding_base_url.rstrip('/')}/search",
+                params={"name": query_place, "count": 1, "language": "en", "format": "json"},
+            )
+            lat, lon, resolved_name = 28.6139, 77.2090, "New Delhi, India"
+            if geo.status_code == 200:
+                results = geo.json().get("results") or []
+                if results:
+                    lat = results[0]["latitude"]
+                    lon = results[0]["longitude"]
+                    resolved_name = ", ".join(
+                        p for p in [results[0].get("name"), results[0].get("admin1"), results[0].get("country")] if p
+                    )
+
+            fc = client.get(
+                f"{weather_base_url.rstrip('/')}/forecast",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation",
+                    "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m",
+                    "forecast_days": 1,
+                    "timezone": "auto",
+                },
+            )
+            if fc.status_code != 200:
+                return None
+            data = fc.json()
+            cur = data.get("current") or {}
+            return {
+                "location": resolved_name,
+                "latitude": lat,
+                "longitude": lon,
+                "temperature_c": cur.get("temperature_2m"),
+                "humidity_pct": cur.get("relative_humidity_2m"),
+                "wind_kmh": cur.get("wind_speed_10m"),
+                "precipitation_mm": cur.get("precipitation"),
+                "time": cur.get("time"),
+            }
+    except httpx.HTTPError:
+        return None
+
+
 def _synthesize_with_gemini(
     api_key: str,
     user_message: str,
@@ -103,12 +157,62 @@ def generate_assistant_reply(
         return reply, detected_lang, intent, [], provider_used
 
     if intent == "weather_query":
+        wx = _fetch_open_meteo_weather(
+            settings.WEATHER_API_BASE_URL,
+            settings.GEOCODING_API_BASE_URL,
+            farmer.district,
+            farmer.state,
+        )
+        if wx and wx.get("temperature_c") is not None:
+            wx_summary = (
+                f"Location: {wx['location']}\n"
+                f"Observed time: {wx['time']}\n"
+                f"Temperature: {wx['temperature_c']} °C\n"
+                f"Relative Humidity: {wx['humidity_pct']}%\n"
+                f"Wind Speed (10m): {wx['wind_kmh']} km/h\n"
+                f"Precipitation: {wx['precipitation_mm']} mm"
+            )
+            wx_citations = [
+                {
+                    "type": "weather",
+                    "organization": "Open-Meteo",
+                    "title": f"Live Weather Forecast — {wx['location']}",
+                    "original_url": "https://open-meteo.com/",
+                }
+            ]
+            if settings.GEMINI_API_KEY:
+                gem = _synthesize_with_gemini(
+                    settings.GEMINI_API_KEY, user_message, lang, [wx_summary], farmer.state, []
+                )
+                if gem:
+                    return gem, detected_lang, intent, wx_citations, f"gemini:{GEMINI_MODEL}"
+            reply = (
+                f"{wx['location']} का लाइव मौसम:\n"
+                f"• तापमान: {wx['temperature_c']} °C\n"
+                f"• नमी (Humidity): {wx['humidity_pct']}%\n"
+                f"• हवा की गति: {wx['wind_kmh']} km/h\n"
+                f"• वर्षा: {wx['precipitation_mm']} mm"
+                if lang == "hi"
+                else f"{wx['location']} चे थेट हवामान:\n"
+                f"• तापमान: {wx['temperature_c']} °C\n"
+                f"• आर्द्रता (Humidity): {wx['humidity_pct']}%\n"
+                f"• वाऱ्याचा वेग: {wx['wind_kmh']} km/h\n"
+                f"• पाऊस: {wx['precipitation_mm']} mm"
+                if lang == "mr"
+                else f"Live weather for {wx['location']}:\n"
+                f"• Temperature: {wx['temperature_c']} °C\n"
+                f"• Relative Humidity: {wx['humidity_pct']}%\n"
+                f"• Wind Speed (10m): {wx['wind_kmh']} km/h\n"
+                f"• Precipitation: {wx['precipitation_mm']} mm"
+            )
+            return reply, detected_lang, intent, wx_citations, "open_meteo"
+
         reply = (
-            "लाइव मौसम सेवा अभी इस सिस्टम से जुड़ी नहीं है। सटीक जिला-वार मौसम पूर्वानुमान के लिए कृपया भारत मौसम विज्ञान विभाग (IMD Mausam: https://mausam.imd.gov.in/) या मेघदूत ऐप देखें।"
+            "लाइव मौसम सेवा अभी उपलब्ध नहीं है। कृपया भारत मौसम विज्ञान विभाग (IMD Mausam: https://mausam.imd.gov.in/) देखें।"
             if lang == "hi"
-            else "थेट हवामान सेवा अद्याप या प्रणालीशी जोडलेली नाही. अचूक जिल्हावार हवामान अंदाजासाठी कृपया IMD Mausam (https://mausam.imd.gov.in/) किंवा मेघदूत अ‍ॅप पहा."
+            else "थेट हवामान सेवा सध्या उपलब्ध नाही. कृपया IMD Mausam (https://mausam.imd.gov.in/) पहा."
             if lang == "mr"
-            else "Live weather data is currently unavailable (no weather API integration configured). Please check the India Meteorological Department portal (https://mausam.imd.gov.in/) for official district-level forecasts."
+            else "Live weather data is currently unavailable. Please check the India Meteorological Department portal (https://mausam.imd.gov.in/)."
         )
         return (
             reply,

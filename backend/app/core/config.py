@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
 
+    WEATHER_API_BASE_URL: str = ""
+    GEOCODING_API_BASE_URL: str = "https://geocoding-api.open-meteo.com/v1"
+
     @field_validator("JWT_SECRET", "SIGNED_URL_SECRET")
     @classmethod
     def _reject_empty_secret(cls, v: str) -> str:
