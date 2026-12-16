@@ -29,8 +29,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${devanagari.variable}`}>
-      <body className="min-h-screen antialiased">
+    <html lang="en" suppressHydrationWarning className={`${jakarta.variable} ${devanagari.variable}`}>
+      <body suppressHydrationWarning className="min-h-screen antialiased">
         <AppProvider>{children}</AppProvider>
       </body>
     </html>
