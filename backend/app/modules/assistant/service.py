@@ -8,7 +8,7 @@ from app.modules.knowledge.retrieval import retrieve_knowledge_chunks
 from app.modules.language.provider import detect_language
 
 
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 def _extract_requested_location(user_message: str) -> str | None:
