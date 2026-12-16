@@ -1,5 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
+import json
 import logging
 import re
+import threading
+import time
+from typing import Iterator
 
 import httpx
 from sqlalchemy.orm import Session, joinedload
@@ -13,34 +18,97 @@ logger = logging.getLogger(__name__)
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_MODELS = (GEMINI_MODEL, "gemini-3-flash-preview")
+# Models that support thinkingConfig.thinkingBudget=0 (gemini-3.5-flash-lite rejects it with HTTP 400).
+THINKING_BUDGET_MODELS = {"gemini-3-flash-preview"}
+
+# Shared thread-safe HTTP client for TLS connection reuse (connect=3s, total=10s).
+_HTTP_CLIENT = httpx.Client(
+    timeout=httpx.Timeout(10.0, connect=3.0),
+    limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+)
+
+# In-memory weather cache: key=(explicit_place, village, district, state) lowercased -> (timestamp, data)
+_WEATHER_CACHE: dict[tuple[str, str, str, str], tuple[float, dict]] = {}
+_WEATHER_CACHE_LOCK = threading.Lock()
+_WEATHER_CACHE_TTL_SECONDS = 600.0  # 10 minutes
 
 
-def _gemini_url(model: str) -> str:
-    return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+def _gemini_url(model: str, stream: bool = False) -> str:
+    action = "streamGenerateContent?alt=sse" if stream else "generateContent"
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:{action}"
+
+
+def _payload_for_model(payload: dict, model: str) -> dict:
+    if model not in THINKING_BUDGET_MODELS:
+        return payload
+    patched = dict(payload)
+    gen_cfg = dict(payload.get("generationConfig") or {})
+    gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+    patched["generationConfig"] = gen_cfg
+    return patched
 
 
 def _call_gemini(api_key: str, payload: dict, label: str = "synth") -> str | None:
+    t0 = time.perf_counter()
     try:
-        with httpx.Client(timeout=12.0) as client:
-            for model in GEMINI_MODELS:
-                resp = client.post(_gemini_url(model), headers={"x-goog-api-key": api_key}, json=payload)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    candidates = data.get("candidates") or []
-                    if not candidates:
-                        logger.warning("Gemini %s (%s) returned no candidates", label, model)
-                        return None
-                    parts = candidates[0].get("content", {}).get("parts") or []
-                    text = "".join(p.get("text", "") for p in parts).strip()
-                    if text:
-                        return text
+        for model in GEMINI_MODELS:
+            resp = _HTTP_CLIENT.post(
+                _gemini_url(model),
+                headers={"x-goog-api-key": api_key},
+                json=_payload_for_model(payload, model),
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    logger.warning("Gemini %s (%s) returned no candidates", label, model)
                     return None
-                logger.warning("Gemini %s (%s) failed %s: %s", label, model, resp.status_code, resp.text[:200])
-                if resp.status_code not in (404, 429, 500, 502, 503, 504):
-                    return None
+                parts = candidates[0].get("content", {}).get("parts") or []
+                text = "".join(p.get("text", "") for p in parts).strip()
+                logger.info("gemini_%s_ms=%.1f model=%s", label, (time.perf_counter() - t0) * 1000, model)
+                return text or None
+            logger.warning("Gemini %s (%s) failed %s: %s", label, model, resp.status_code, resp.text[:200])
+            if resp.status_code not in (404, 429, 500, 502, 503, 504):
+                return None
     except httpx.HTTPError as exc:
         logger.warning("Gemini %s HTTP error: %s", label, exc)
     return None
+
+
+def _stream_gemini(api_key: str, payload: dict) -> Iterator[str]:
+    t0 = time.perf_counter()
+    for model in GEMINI_MODELS:
+        try:
+            with _HTTP_CLIENT.stream(
+                "POST",
+                _gemini_url(model, stream=True),
+                headers={"x-goog-api-key": api_key},
+                json=_payload_for_model(payload, model),
+            ) as resp:
+                if resp.status_code != 200:
+                    logger.warning("Gemini stream (%s) failed %s", model, resp.status_code)
+                    if resp.status_code in (404, 429, 500, 502, 503, 504):
+                        continue
+                    return
+                for line in resp.iter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    raw = line[5:].strip()
+                    if not raw or raw == "[DONE]":
+                        continue
+                    try:
+                        chunk = json.loads(raw)
+                    except json.JSONDecodeError:
+                        continue
+                    parts = (chunk.get("candidates") or [{}])[0].get("content", {}).get("parts") or []
+                    text = "".join(p.get("text", "") for p in parts)
+                    if text:
+                        yield text
+                logger.info("gemini_stream_ms=%.1f model=%s", (time.perf_counter() - t0) * 1000, model)
+                return
+        except httpx.HTTPError as exc:
+            logger.warning("Gemini stream (%s) HTTP error: %s", model, exc)
+            continue
 
 LANG_NAMES = {
     "hi": "Hindi (Devanagari script)",
@@ -78,6 +146,22 @@ def _extract_requested_location(user_message: str) -> str | None:
     return None
 
 
+def _query_nominatim(nom_query: str) -> tuple[float, float, str] | None:
+    nom = _HTTP_CLIENT.get(
+        "https://nominatim.openstreetmap.org/search",
+        params={"q": nom_query, "format": "json", "limit": 1},
+        headers={"User-Agent": "GramSetu/1.0"},
+    )
+    nom_res = nom.json() if nom.status_code == 200 else []
+    if nom_res:
+        return (
+            float(nom_res[0]["lat"]),
+            float(nom_res[0]["lon"]),
+            nom_res[0].get("display_name") or nom_query,
+        )
+    return None
+
+
 def _fetch_open_meteo_weather(
     weather_base_url: str,
     geocoding_base_url: str,
@@ -97,84 +181,100 @@ def _fetch_open_meteo_weather(
             return {"missing_location": True}
         query_place = (district or village or state or "").strip()
 
+    cache_key = (
+        (explicit_place or "").strip().lower(),
+        (village or "").strip().lower(),
+        (district or "").strip().lower(),
+        (state or "").strip().lower(),
+    )
+    now = time.monotonic()
+    with _WEATHER_CACHE_LOCK:
+        cached = _WEATHER_CACHE.get(cache_key)
+        if cached and (now - cached[0]) < _WEATHER_CACHE_TTL_SECONDS:
+            logger.info("weather_fetch_ms=0.0 cache=hit place=%s", query_place)
+            return dict(cached[1])
+
+    t0 = time.perf_counter()
     try:
-        with httpx.Client(timeout=8.0) as client:
-            lat = None
-            lon = None
-            resolved_name = ", ".join(parts)
+        lat = None
+        lon = None
+        resolved_name = ", ".join(parts)
 
-            # 1. Open-Meteo geocoding scoped to India
-            geo = client.get(
-                f"{geocoding_base_url.rstrip('/')}/search",
-                params={
-                    "name": query_place,
-                    "count": 5,
-                    "language": "en",
-                    "format": "json",
-                    "countryCode": "IN",
-                },
-            )
-            results = (geo.json().get("results") or []) if geo.status_code == 200 else []
-            if results:
-                chosen = results[0]
-                if not explicit_place and state:
-                    state_lower = state.strip().lower()
-                    for r in results:
-                        if state_lower in (r.get("admin1") or "").lower():
-                            chosen = r
-                            break
-                lat = chosen["latitude"]
-                lon = chosen["longitude"]
-                resolved_name = ", ".join(
-                    p for p in [chosen.get("name"), chosen.get("admin1"), chosen.get("country")] if p
-                )
-
-            # 2. Fallback: OpenStreetMap Nominatim
-            if lat is None or lon is None:
-                nom_candidates = [", ".join(parts) + ", India"]
-                if not explicit_place and district and state:
-                    nom_candidates.append(f"{district.strip()}, {state.strip()}, India")
-                for nom_query in nom_candidates:
-                    nom = client.get(
-                        "https://nominatim.openstreetmap.org/search",
-                        params={"q": nom_query, "format": "json", "limit": 1},
-                        headers={"User-Agent": "GramSetu/1.0"},
-                    )
-                    nom_res = nom.json() if nom.status_code == 200 else []
-                    if nom_res:
-                        lat = float(nom_res[0]["lat"])
-                        lon = float(nom_res[0]["lon"])
-                        resolved_name = nom_res[0].get("display_name") or nom_query
+        # 1. Open-Meteo geocoding scoped to India
+        geo = _HTTP_CLIENT.get(
+            f"{geocoding_base_url.rstrip('/')}/search",
+            params={
+                "name": query_place,
+                "count": 5,
+                "language": "en",
+                "format": "json",
+                "countryCode": "IN",
+            },
+        )
+        results = (geo.json().get("results") or []) if geo.status_code == 200 else []
+        if results:
+            chosen = results[0]
+            if not explicit_place and state:
+                state_lower = state.strip().lower()
+                for r in results:
+                    if state_lower in (r.get("admin1") or "").lower():
+                        chosen = r
                         break
-
-            if lat is None or lon is None:
-                return None
-
-            fc = client.get(
-                f"{weather_base_url.rstrip('/')}/forecast",
-                params={
-                    "latitude": lat,
-                    "longitude": lon,
-                    "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation",
-                    "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m",
-                    "forecast_days": 1,
-                    "timezone": "auto",
-                },
+            lat = chosen["latitude"]
+            lon = chosen["longitude"]
+            resolved_name = ", ".join(
+                p for p in [chosen.get("name"), chosen.get("admin1"), chosen.get("country")] if p
             )
-            if fc.status_code != 200:
-                return None
-            data = fc.json()
-            cur = data.get("current") or {}
-            return {
-                "location": resolved_name,
+
+        # 2. Fallback: OpenStreetMap Nominatim (query multiple candidates concurrently)
+        if lat is None or lon is None:
+            nom_candidates = [", ".join(parts) + ", India"]
+            if not explicit_place and district and state:
+                nom_candidates.append(f"{district.strip()}, {state.strip()}, India")
+            if len(nom_candidates) == 1:
+                hit = _query_nominatim(nom_candidates[0])
+                if hit:
+                    lat, lon, resolved_name = hit
+            else:
+                with ThreadPoolExecutor(max_workers=len(nom_candidates)) as pool:
+                    for hit in pool.map(_query_nominatim, nom_candidates):
+                        if hit:
+                            lat, lon, resolved_name = hit
+                            break
+
+        if lat is None or lon is None:
+            return None
+
+        fc = _HTTP_CLIENT.get(
+            f"{weather_base_url.rstrip('/')}/forecast",
+            params={
                 "latitude": lat,
                 "longitude": lon,
-                "temperature_c": cur.get("temperature_2m"),
-                "humidity_pct": cur.get("relative_humidity_2m"),
-                "wind_kmh": cur.get("wind_speed_10m"),
-                "precipitation_mm": cur.get("precipitation"),
-                "time": cur.get("time"),
-            }
+                "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation",
+                "forecast_days": 1,
+                "timezone": "auto",
+            },
+        )
+        if fc.status_code != 200:
+            return None
+        data = fc.json()
+        cur = data.get("current") or {}
+        if cur.get("temperature_2m") is None:
+            return None
+        result = {
+            "location": resolved_name,
+            "latitude": lat,
+            "longitude": lon,
+            "temperature_c": cur.get("temperature_2m"),
+            "humidity_pct": cur.get("relative_humidity_2m"),
+            "wind_kmh": cur.get("wind_speed_10m"),
+            "precipitation_mm": cur.get("precipitation"),
+            "time": cur.get("time"),
+        }
+        with _WEATHER_CACHE_LOCK:
+            _WEATHER_CACHE[cache_key] = (time.monotonic(), dict(result))
+        logger.info("weather_fetch_ms=%.1f cache=miss place=%s", (time.perf_counter() - t0) * 1000, query_place)
+        return result
     except httpx.HTTPError:
         return None
 
@@ -217,17 +317,14 @@ WEATHER_KEYWORDS = {
 # --------------------------------------------------------------------------
 # Gemini: answer synthesis (language is dynamic, never hardcoded)
 # --------------------------------------------------------------------------
-def _synthesize_with_gemini(
-    api_key: str,
+def _build_gemini_synth_payload(
     user_message: str,
     lang: str,
     context_blocks: list[str] | None,
     state: str | None,
     crops: list[str],
     history: list[dict] | None = None,
-) -> str | None:
-    if not api_key:
-        return None
+) -> dict:
     selected_language = LANG_NAMES.get(lang, lang)
 
     system_instruction = (
@@ -274,7 +371,7 @@ def _synthesize_with_gemini(
     )
 
     contents: list[dict] = []
-    for item in (history or [])[-10:]:
+    for item in (history or [])[-6:]:
         role = "model" if item.get("role") == "assistant" else "user"
         txt = (item.get("content") or "").strip()
         if txt:
@@ -292,11 +389,25 @@ def _synthesize_with_gemini(
         }
     )
 
-    payload = {
+    return {
         "system_instruction": {"parts": [{"text": system_instruction}]},
         "contents": contents,
-        "generationConfig": {"temperature": 0.35, "maxOutputTokens": 600},
+        "generationConfig": {"temperature": 0.35, "maxOutputTokens": 400},
     }
+
+
+def _synthesize_with_gemini(
+    api_key: str,
+    user_message: str,
+    lang: str,
+    context_blocks: list[str] | None,
+    state: str | None,
+    crops: list[str],
+    history: list[dict] | None = None,
+) -> str | None:
+    if not api_key:
+        return None
+    payload = _build_gemini_synth_payload(user_message, lang, context_blocks, state, crops, history)
     return _call_gemini(api_key, payload, label="synth")
 
 
@@ -360,7 +471,11 @@ def generate_assistant_reply(
     lang = preferred_lang or farmer.preferred_language or detected_lang or "en"
 
     settings = get_settings()
-    if settings.GEMINI_API_KEY and _needs_translation(reply, lang):
+    if (
+        settings.GEMINI_API_KEY
+        and not (provider.startswith("gemini:") or provider == "open_meteo")
+        and _needs_translation(reply, lang)
+    ):
         translated = _translate_with_gemini(settings.GEMINI_API_KEY, reply, lang)
         if translated:
             reply = translated
@@ -416,14 +531,6 @@ def _generate_assistant_reply_inner(
             return reply, detected_lang, intent, [], provider_used
 
         if wx and wx.get("temperature_c") is not None:
-            wx_summary = (
-                f"Location: {wx['location']}\n"
-                f"Observed time: {wx['time']}\n"
-                f"Temperature: {wx['temperature_c']} °C\n"
-                f"Relative Humidity: {wx['humidity_pct']}%\n"
-                f"Wind Speed (10m): {wx['wind_kmh']} km/h\n"
-                f"Precipitation: {wx['precipitation_mm']} mm"
-            )
             wx_citations = [
                 {
                     "type": "weather",
@@ -432,12 +539,6 @@ def _generate_assistant_reply_inner(
                     "original_url": "https://open-meteo.com/",
                 }
             ]
-            if settings.GEMINI_API_KEY:
-                gem = _synthesize_with_gemini(
-                    settings.GEMINI_API_KEY, user_message, lang, [wx_summary], farmer.state, [], history=history
-                )
-                if gem:
-                    return gem, detected_lang, intent, wx_citations, f"gemini:{GEMINI_MODEL}"
             reply = (
                 f"{wx['location']} का लाइव मौसम:\n"
                 f"• तापमान: {wx['temperature_c']} °C\n"
@@ -543,12 +644,6 @@ def _generate_assistant_reply_inner(
     # ---------------- Greeting ----------------
     tokens = set(re.findall(r"[\w\u0900-\u097F-]+", lower_msg))
     if intent == "general_help" and tokens and tokens.issubset(GREETING_WORDS):
-        if settings.GEMINI_API_KEY:
-            gem = _synthesize_with_gemini(
-                settings.GEMINI_API_KEY, user_message, lang, [GRAMSETU_KNOWLEDGE_BASE], farmer.state, [], history=history
-            )
-            if gem:
-                return gem, detected_lang, intent, [], f"gemini:{GEMINI_MODEL}"
         greeting = (
             "नमस्ते! मैं ग्रामसेतु साथी हूँ। आप किस योजना, खेती या मौसम के बारे में जानना चाहते हैं?"
             if lang == "hi"
@@ -556,7 +651,7 @@ def _generate_assistant_reply_inner(
             if lang == "mr"
             else "Hello! I am Gramsetu Saathi. How can I help you today with farming, government schemes, or weather?"
         )
-        return greeting, detected_lang, intent, [], provider_used
+        return greeting, detected_lang, intent, [], "static_greeting"
 
     # ---------------- Agricultural RAG ----------------
     farms = (
@@ -568,20 +663,12 @@ def _generate_assistant_reply_inner(
     farmer_crops = [fc.crop.code for f in farms for fc in f.farm_crops if fc.is_active and fc.crop]
     crop_filter = next((c for c in farmer_crops if c in lower_msg), None)
 
-    chunks = retrieve_knowledge_chunks(
-        db,
-        user_message,
-        language=detected_lang if detected_lang in ("en", "hi") else None,
-        crop_tag=crop_filter,
-        limit=3,
-    )
-    chunks = [c for c in chunks if c.similarity >= 0.30]
-    if not chunks:
-        # Retry without language filter for cross-lingual knowledge retrieval
-        chunks = [
-            c for c in retrieve_knowledge_chunks(db, user_message, crop_tag=crop_filter, limit=3)
-            if c.similarity >= 0.30
-        ]
+    t_rag = time.perf_counter()
+    chunks = [
+        c for c in retrieve_knowledge_chunks(db, user_message, crop_tag=crop_filter, limit=3)
+        if c.similarity >= 0.30
+    ]
+    logger.info("rag_retrieval_ms=%.1f hits=%d", (time.perf_counter() - t_rag) * 1000, len(chunks))
 
     if not chunks:
         if settings.GEMINI_API_KEY:
@@ -633,3 +720,44 @@ def _generate_assistant_reply_inner(
     )
     reply = "\n".join(excerpts) + disclaimer
     return reply, detected_lang, intent, citations, provider_used
+
+
+# --------------------------------------------------------------------------
+# Streaming entry point (SSE text chunks via Gemini streamGenerateContent)
+# --------------------------------------------------------------------------
+def stream_assistant_reply(
+    db: Session,
+    farmer: FarmerProfile,
+    user_message: str,
+    preferred_lang: str | None = None,
+    history: list[dict] | None = None,
+) -> Iterator[str]:
+    lang = preferred_lang or farmer.preferred_language or detect_language(user_message) or "en"
+    intent = classify_intent(user_message)
+    settings = get_settings()
+    lower_msg = user_message.lower()
+    tokens = set(re.findall(r"[\w\u0900-\u097F-]+", lower_msg))
+
+    if (
+        not settings.GEMINI_API_KEY
+        or intent == "weather_query"
+        or any(k in lower_msg for k in DOSAGE_KEYWORDS)
+        or (intent == "general_help" and tokens and tokens.issubset(GREETING_WORDS))
+    ):
+        reply, *_ = generate_assistant_reply(db, farmer, user_message, preferred_lang, history=history)
+        yield reply
+        return
+
+    chunks = [
+        c for c in retrieve_knowledge_chunks(db, user_message, limit=3)
+        if c.similarity >= 0.30
+    ]
+    context_blocks = [f"• {c.content} [{c.organization}, {c.title}]" for c in chunks] or [GRAMSETU_KNOWLEDGE_BASE]
+    payload = _build_gemini_synth_payload(user_message, lang, context_blocks, farmer.state, [], history=history)
+    yielded = False
+    for piece in _stream_gemini(settings.GEMINI_API_KEY, payload):
+        yielded = True
+        yield piece
+    if not yielded:
+        reply, *_ = generate_assistant_reply(db, farmer, user_message, preferred_lang, history=history)
+        yield reply

@@ -1,5 +1,7 @@
+import json
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -11,7 +13,7 @@ from app.modules.assistant.schemas import (
     ConversationResponse,
     MessageResponse,
 )
-from app.modules.assistant.service import generate_assistant_reply
+from app.modules.assistant.service import generate_assistant_reply, stream_assistant_reply
 from app.modules.authentication.dependencies import get_current_farmer
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
@@ -130,3 +132,37 @@ def chat(
         user_message=MessageResponse.model_validate(user_msg),
         assistant_message=MessageResponse.model_validate(asst_msg),
     )
+
+
+@router.post("/chat/stream")
+def chat_stream(
+    payload: ChatRequest,
+    farmer: FarmerProfile = Depends(get_current_farmer),
+    db: Session = Depends(get_db),
+):
+    prior_messages: list[dict] = []
+    if payload.conversation_id:
+        conv = (
+            db.query(Conversation)
+            .filter(Conversation.id == payload.conversation_id, Conversation.farmer_id == farmer.id)
+            .first()
+        )
+        if not conv:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found.")
+        recent = (
+            db.query(Message)
+            .filter(Message.conversation_id == conv.id)
+            .order_by(Message.created_at.desc())
+            .limit(6)
+            .all()
+        )
+        prior_messages = [{"role": m.role, "content": m.content} for m in reversed(recent)]
+
+    def event_stream():
+        for chunk in stream_assistant_reply(
+            db, farmer, payload.message, payload.preferred_language, history=prior_messages
+        ):
+            yield f"data: {json.dumps({'text': chunk}, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
