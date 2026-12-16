@@ -86,6 +86,7 @@ def test_language_detection_voice_fallback_and_assistant_routing(client: TestCli
         json={
             "conversation_id": body1["conversation_id"],
             "message": "What exact pesticide dosage ml per liter should I spray?",
+            "preferred_language": "en",
         },
     )
     assert c2.status_code == 200

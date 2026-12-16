@@ -1,4 +1,6 @@
+import logging
 import re
+
 import httpx
 from sqlalchemy.orm import Session, joinedload
 
@@ -7,10 +9,22 @@ from app.models import EligibilityResult, Farm, FarmCrop, FarmerProfile, Scheme
 from app.modules.knowledge.retrieval import retrieve_knowledge_chunks
 from app.modules.language.provider import detect_language
 
+logger = logging.getLogger(__name__)
 
+# Verify this exact model name in Google AI Studio. A wrong name = 404 on every call.
 GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+
+LANG_NAMES = {
+    "hi": "Hindi (Devanagari script)",
+    "mr": "Marathi (Devanagari script)",
+    "en": "English",
+}
 
 
+# --------------------------------------------------------------------------
+# Weather helpers
+# --------------------------------------------------------------------------
 def _extract_requested_location(user_message: str) -> str | None:
     text = user_message.strip()
     patterns = [
@@ -60,7 +74,7 @@ def _fetch_open_meteo_weather(
             lon = None
             resolved_name = ", ".join(parts)
 
-            # 1. Try Open-Meteo Geocoding scoped to India
+            # 1. Open-Meteo geocoding scoped to India
             geo = client.get(
                 f"{geocoding_base_url.rstrip('/')}/search",
                 params={
@@ -86,7 +100,7 @@ def _fetch_open_meteo_weather(
                     p for p in [chosen.get("name"), chosen.get("admin1"), chosen.get("country")] if p
                 )
 
-            # 2. Fallback to OpenStreetMap Nominatim for Indian districts/villages (e.g. Raigad)
+            # 2. Fallback: OpenStreetMap Nominatim
             if lat is None or lon is None:
                 nom_candidates = [", ".join(parts) + ", India"]
                 if not explicit_place and district and state:
@@ -136,6 +150,9 @@ def _fetch_open_meteo_weather(
         return None
 
 
+# --------------------------------------------------------------------------
+# Knowledge base + constants
+# --------------------------------------------------------------------------
 GRAMSETU_KNOWLEDGE_BASE = (
     "GramSetu Platform Features:\n"
     "- Yojana Mitra: Multi-sector Central & State Government scheme discovery with transparent eligibility checks (matching, missing, and unmet criteria) and official portal links.\n"
@@ -149,7 +166,21 @@ GREETING_WORDS = {
     "नमस्ते", "नमस्कार", "प्रणाम", "हॅलो", "हाय",
 }
 
+SCHEME_KEYWORDS = {
+    "scheme", "yojana", "subsidy", "kisan", "pm-kisan", "pmfby", "insurance", "loan", "benefit", "eligible",
+    "योजना", "अनुदान", "सब्सिडी", "किसान", "बीमा", "पात्र", "फायदा", "लाभ", "पैसे",
+}
+CROP_KEYWORDS = {
+    "crop", "disease", "rust", "blight", "blast", "leaf", "pest", "soil", "wheat", "rice", "onion", "cotton", "soybean",
+    "फसल", "रोग", "कीट", "पत्ती", "गेहूं", "धान", "सोयाबीन", "कापूस", "पीक", "माती",
+}
+DOSAGE_KEYWORDS = {"dosage", "dose", "ml per liter", "spray quantity", "pesticide amount", "मात्रा", "कितना छिड़काव", "औषध प्रमाण"}
+WEATHER_KEYWORDS = {"weather", "rain", "temperature", "forecast", "monsoon", "humidity", "मौसम", "बारिश", "तापमान", "हवामान", "पाऊस"}
 
+
+# --------------------------------------------------------------------------
+# Gemini: answer synthesis (language is dynamic, never hardcoded)
+# --------------------------------------------------------------------------
 def _synthesize_with_gemini(
     api_key: str,
     user_message: str,
@@ -161,7 +192,8 @@ def _synthesize_with_gemini(
 ) -> str | None:
     if not api_key:
         return None
-    selected_language = {"hi": "Hindi", "mr": "Marathi", "en": "English"}.get(lang, lang)
+    selected_language = LANG_NAMES.get(lang, lang)
+
     system_instruction = (
         "## DYNAMIC LANGUAGE RULE (highest priority, overrides everything else)\n"
         f"The current interface language is: {selected_language}\n\n"
@@ -169,7 +201,8 @@ def _synthesize_with_gemini(
         f"2. The language of the user's message does NOT decide your reply language. Only {selected_language} does, even if the user types in another language.\n"
         "3. If the interface language changes mid-conversation, switch immediately from your very next message. Never mix two languages, and do not mention that you switched unless asked.\n"
         "4. Use the correct native script (Devanagari for Hindi and Marathi). Do not write Hindi or Marathi in Roman letters.\n"
-        "5. Keep names, numbers, dates, phone numbers, links, scheme names, and brand names unchanged.\n\n"
+        "5. Keep names, numbers, dates, phone numbers, links, scheme names, and brand names unchanged.\n"
+        f"6. The verified context and earlier chat messages may be in other languages. Never copy their language. Always translate your answer into {selected_language}.\n\n"
         'You are "Gramsetu Saathi", the friendly virtual assistant of GramSetu. '
         "Your purpose is to help Indian farmers, villagers, and visitors with government schemes, "
         "farming information, crop guidance, live local weather, and GramSetu platform services in a simple, clear, and respectful way.\n\n"
@@ -179,7 +212,7 @@ def _synthesize_with_gemini(
         "- Keep replies short (2-5 sentences) unless the user asks for detail.\n"
         "- Never be rude, preachy, or robotic.\n\n"
         "How to hold a conversation:\n"
-        f"- Greet new users once (translated into {selected_language} in its native script) only at the start of a conversation; do not repeat the greeting in follow-up messages.\n"
+        f"- Greet new users once (in {selected_language}) only at the start of a conversation; do not repeat the greeting in follow-up messages.\n"
         "- Remember everything said earlier in the conversation (name, village, problem discussed) and never re-ask information already given.\n"
         "- Answer the exact question first, then offer one helpful next step.\n"
         "- If the question is unclear, ask ONE short clarifying question instead of guessing.\n"
@@ -196,58 +229,98 @@ def _synthesize_with_gemini(
         "- Do not ask for or store sensitive data like Aadhaar number, OTP, bank details, or passwords. If the user shares them, warn them not to.\n"
         "- Formatting: Plain text, short paragraphs, minimal emojis (at most one occasionally), no long lists unless asked."
     )
+
     blocks = context_blocks or [GRAMSETU_KNOWLEDGE_BASE]
     non_pii_context = (
         f"Region/State: {state or 'India'}\n"
         f"Registered crops: {', '.join(crops) if crops else 'Unspecified'}\n\n"
         "Verified Context:\n" + "\n".join(blocks)
     )
+
     contents: list[dict] = []
     for item in (history or [])[-10:]:
         role = "model" if item.get("role") == "assistant" else "user"
         txt = (item.get("content") or "").strip()
         if txt:
             contents.append({"role": role, "parts": [{"text": txt}]})
+
+    # The last instruction in the prompt is followed most strongly, so repeat the language rule here.
+    lang_reminder = (
+        f"\n\n[IMPORTANT: Reply ONLY in {selected_language}. Earlier messages and the context above "
+        f"may be in other languages. Do not copy their language; write everything in {selected_language}.]"
+    )
     contents.append(
         {
             "role": "user",
-            "parts": [{"text": f"{non_pii_context}\n\nUser message: {user_message}"}],
+            "parts": [{"text": f"{non_pii_context}\n\nUser message: {user_message}{lang_reminder}"}],
         }
     )
+
     payload = {
         "system_instruction": {"parts": [{"text": system_instruction}]},
         "contents": contents,
         "generationConfig": {"temperature": 0.35, "maxOutputTokens": 600},
     }
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     try:
         with httpx.Client(timeout=12.0) as client:
-            resp = client.post(url, headers={"x-goog-api-key": api_key}, json=payload)
+            resp = client.post(GEMINI_URL, headers={"x-goog-api-key": api_key}, json=payload)
             if resp.status_code != 200:
+                logger.warning("Gemini synth failed %s: %s", resp.status_code, resp.text[:300])
                 return None
             data = resp.json()
             candidates = data.get("candidates") or []
             if not candidates:
+                logger.warning("Gemini synth returned no candidates: %s", str(data)[:300])
                 return None
             parts = candidates[0].get("content", {}).get("parts") or []
             text = "".join(p.get("text", "") for p in parts).strip()
             return text or None
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
+        logger.warning("Gemini synth HTTP error: %s", exc)
         return None
 
 
-SCHEME_KEYWORDS = {
-    "scheme", "yojana", "subsidy", "kisan", "pm-kisan", "pmfby", "insurance", "loan", "benefit", "eligible",
-    "योजना", "अनुदान", "सब्सिडी", "किसान", "बीमा", "पात्र", "फायदा", "लाभ", "पैसे",
-}
-CROP_KEYWORDS = {
-    "crop", "disease", "rust", "blight", "blast", "leaf", "pest", "soil", "wheat", "rice", "onion", "cotton", "soybean",
-    "फसल", "रोग", "कीट", "पत्ती", "गेहूं", "धान", "सोयाबीन", "कापूस", "पीक", "माती",
-}
-DOSAGE_KEYWORDS = {"dosage", "dose", "ml per liter", "spray quantity", "pesticide amount", "मात्रा", "कितना छिड़काव", "औषध प्रमाण"}
-WEATHER_KEYWORDS = {"weather", "rain", "temperature", "forecast", "monsoon", "humidity", "मौसम", "बारिश", "तापमान", "हवामान", "पाऊस"}
+# --------------------------------------------------------------------------
+# Gemini: dynamic translator (used on every reply that is in the wrong language)
+# --------------------------------------------------------------------------
+def _needs_translation(text: str, lang: str) -> bool:
+    deva = len(re.findall(r"[\u0900-\u097F]", text))
+    letters = len(re.findall(r"[A-Za-z\u0900-\u097F]", text)) or 1
+    ratio = deva / letters
+    if lang in ("hi", "mr"):
+        return ratio < 0.4  # reply is mostly Roman letters
+    if lang == "en":
+        return ratio > 0.3  # reply is mostly Devanagari
+    return False
 
 
+def _translate_with_gemini(api_key: str, text: str, lang: str) -> str | None:
+    target = LANG_NAMES.get(lang, lang)
+    prompt = (
+        f"Translate the text below into {target}. Return ONLY the translation, no explanation.\n"
+        "Keep names, numbers, dates, phone numbers, URLs, scheme names, emojis, bullets and line breaks unchanged. "
+        "Use simple everyday words.\n\nTEXT:\n" + text
+    )
+    payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0, "maxOutputTokens": 800},
+    }
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            r = client.post(GEMINI_URL, headers={"x-goog-api-key": api_key}, json=payload)
+            if r.status_code != 200:
+                logger.warning("Gemini translate failed %s: %s", r.status_code, r.text[:300])
+                return None
+            parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts") or []
+            return "".join(p.get("text", "") for p in parts).strip() or None
+    except httpx.HTTPError as exc:
+        logger.warning("Gemini translate HTTP error: %s", exc)
+        return None
+
+
+# --------------------------------------------------------------------------
+# Intent
+# --------------------------------------------------------------------------
 def classify_intent(query: str) -> str:
     lower = query.lower()
     tokens = set(re.findall(r"[\w\u0900-\u097F-]+", lower))
@@ -260,6 +333,9 @@ def classify_intent(query: str) -> str:
     return "general_help"
 
 
+# --------------------------------------------------------------------------
+# Public entry point (wrapper = guarantees the final reply is in the selected language)
+# --------------------------------------------------------------------------
 def generate_assistant_reply(
     db: Session,
     farmer: FarmerProfile,
@@ -267,8 +343,30 @@ def generate_assistant_reply(
     preferred_lang: str | None = None,
     history: list[dict] | None = None,
 ) -> tuple[str, str, str, list[dict], str]:
+    reply, detected_lang, intent, citations, provider = _generate_assistant_reply_inner(
+        db, farmer, user_message, preferred_lang, history
+    )
+    # The selected language always wins over the detected one.
+    lang = preferred_lang or farmer.preferred_language or detected_lang or "en"
+
+    settings = get_settings()
+    if settings.GEMINI_API_KEY and _needs_translation(reply, lang):
+        translated = _translate_with_gemini(settings.GEMINI_API_KEY, reply, lang)
+        if translated:
+            reply = translated
+    return reply, lang, intent, citations, provider
+
+
+def _generate_assistant_reply_inner(
+    db: Session,
+    farmer: FarmerProfile,
+    user_message: str,
+    preferred_lang: str | None = None,
+    history: list[dict] | None = None,
+) -> tuple[str, str, str, list[dict], str]:
     detected_lang = detect_language(user_message)
-    lang = preferred_lang or detected_lang or farmer.preferred_language or "en"
+    # FIX: selected language (dropdown) > saved profile language > detected language
+    lang = preferred_lang or farmer.preferred_language or detected_lang or "en"
     intent = classify_intent(user_message)
     settings = get_settings()
     provider_used = settings.AI_PROVIDER if settings.AI_PROVIDER != "none" else "deterministic_rag_fallback"
@@ -286,6 +384,7 @@ def generate_assistant_reply(
         )
         return reply, detected_lang, intent, [], provider_used
 
+    # ---------------- Weather ----------------
     if intent == "weather_query":
         explicit_place = _extract_requested_location(user_message)
         wx = _fetch_open_meteo_weather(
@@ -367,6 +466,7 @@ def generate_assistant_reply(
 
     citations: list[dict] = []
 
+    # ---------------- Schemes ----------------
     if intent == "scheme_query":
         schemes = (
             db.query(Scheme)
@@ -375,11 +475,7 @@ def generate_assistant_reply(
             .limit(5)
             .all()
         )
-        elig_rows = (
-            db.query(EligibilityResult)
-            .filter(EligibilityResult.farmer_id == farmer.id)
-            .all()
-        )
+        elig_rows = db.query(EligibilityResult).filter(EligibilityResult.farmer_id == farmer.id).all()
         elig_by_scheme = {e.scheme_id: e for e in elig_rows}
 
         lines = []
@@ -426,6 +522,7 @@ def generate_assistant_reply(
             )
         return reply, detected_lang, intent, citations, provider_used
 
+    # ---------------- Greeting ----------------
     tokens = set(re.findall(r"[\w\u0900-\u097F-]+", lower_msg))
     if intent == "general_help" and tokens and tokens.issubset(GREETING_WORDS):
         if settings.GEMINI_API_KEY:
@@ -443,16 +540,14 @@ def generate_assistant_reply(
         )
         return greeting, detected_lang, intent, [], provider_used
 
-    # Agricultural RAG retrieval (crop_advice or general_help)
+    # ---------------- Agricultural RAG ----------------
     farms = (
         db.query(Farm)
         .options(joinedload(Farm.farm_crops).joinedload(FarmCrop.crop))
         .filter(Farm.farmer_id == farmer.id)
         .all()
     )
-    farmer_crops = [
-        fc.crop.code for f in farms for fc in f.farm_crops if fc.is_active and fc.crop
-    ]
+    farmer_crops = [fc.crop.code for f in farms for fc in f.farm_crops if fc.is_active and fc.crop]
     crop_filter = next((c for c in farmer_crops if c in lower_msg), None)
 
     chunks = retrieve_knowledge_chunks(
