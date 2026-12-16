@@ -11,9 +11,36 @@ from app.modules.language.provider import detect_language
 
 logger = logging.getLogger(__name__)
 
-# Verify this exact model name in Google AI Studio. A wrong name = 404 on every call.
 GEMINI_MODEL = "gemini-3.5-flash-lite"
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+GEMINI_MODELS = (GEMINI_MODEL, "gemini-3-flash-preview")
+
+
+def _gemini_url(model: str) -> str:
+    return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _call_gemini(api_key: str, payload: dict, label: str = "synth") -> str | None:
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            for model in GEMINI_MODELS:
+                resp = client.post(_gemini_url(model), headers={"x-goog-api-key": api_key}, json=payload)
+                if resp.status_code == 200:
+                    data = resp.json()
+                    candidates = data.get("candidates") or []
+                    if not candidates:
+                        logger.warning("Gemini %s (%s) returned no candidates", label, model)
+                        return None
+                    parts = candidates[0].get("content", {}).get("parts") or []
+                    text = "".join(p.get("text", "") for p in parts).strip()
+                    if text:
+                        return text
+                    return None
+                logger.warning("Gemini %s (%s) failed %s: %s", label, model, resp.status_code, resp.text[:200])
+                if resp.status_code not in (404, 429, 500, 502, 503, 504):
+                    return None
+    except httpx.HTTPError as exc:
+        logger.warning("Gemini %s HTTP error: %s", label, exc)
+    return None
 
 LANG_NAMES = {
     "hi": "Hindi (Devanagari script)",
@@ -28,16 +55,17 @@ LANG_NAMES = {
 def _extract_requested_location(user_message: str) -> str | None:
     text = user_message.strip()
     patterns = [
-        r"(?:weather|forecast|temperature|rain|humidity)\s+(?:in|of|at|for)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,50})",
-        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|चे|चा)\s+(?:weather|mausam|havaman|hawaman|मौसम|हवामान|बारिश|तापमान)",
-        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:weather|forecast|temperature|mausam|havaman|hawaman|मौसम|हवामान)\b",
-        r"\b(?:weather|forecast|temperature|mausam|havaman|hawaman|मौसम|हवामान)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40})$",
+        r"(?:weather|forecast|temperature|rain|humidity|वेदर|टेंपरेचर|टेम्परेचर|फोरकास्ट)\s+(?:in|of|at|for|ऑफ|ऑफ़|इन|फॉर|का|की|के)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,50})",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|के|चे|चा)\s+(?:weather|mausam|mosam|havaman|hawaman|मौसम|हवामान|बारिश|तापमान|वेदर)",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:weather|forecast|temperature|mausam|mosam|havaman|hawaman|मौसम|हवामान|वेदर)\b",
+        r"\b(?:weather|forecast|temperature|mausam|mosam|havaman|hawaman|मौसम|हवामान|वेदर)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40})$",
     ]
     noise = {
         "today", "tomorrow", "now", "right", "please", "what", "is", "the", "tell", "me",
         "show", "give", "my", "area", "here", "current", "live", "aaj", "kya", "hai",
         "ka", "ki", "ke", "cha", "chi", "che", "kaisa", "kaisi",
         "आज", "अभी", "क्या", "है", "सध्या", "कसा", "आहे",
+        "व्हाट", "इस", "द", "ऑफ", "ऑफ़", "इन", "फॉर", "वेदर", "टेल", "मी",
     }
     for pat in patterns:
         m = re.search(pat, text, flags=re.IGNORECASE)
@@ -158,7 +186,7 @@ GRAMSETU_KNOWLEDGE_BASE = (
     "GramSetu Platform Features:\n"
     "- Yojana Mitra: Multi-sector Central & State Government scheme discovery with transparent eligibility checks (matching, missing, and unmet criteria) and official portal links.\n"
     "- Smart Krishi: Crop leaf image quality check, screening, and escalation to agricultural experts / Krishi Vigyan Kendra (KVK).\n"
-    "- GramSetu Saathi: Multilingual assistant (English, Hindi, Marathi, Hinglish) for schemes, farming guidance, and live local weather (via Open-Meteo).\n"
+    "- GramSetu Saathi: Multilingual assistant (English, Hindi, Marathi, Hinglish) for schemes, farming guidance, and live local weather.\n"
     "- Farm & Profile: Farmers can update their state, district, village, landholding, soil/irrigation, and crops in their Profile and Farms pages."
 )
 
@@ -177,9 +205,12 @@ CROP_KEYWORDS = {
 }
 DOSAGE_KEYWORDS = {"dosage", "dose", "ml per liter", "spray quantity", "pesticide amount", "मात्रा", "कितना छिड़काव", "औषध प्रमाण"}
 WEATHER_KEYWORDS = {
-    "weather", "rain", "temperature", "temp", "forecast", "monsoon", "humidity", "climate",
-    "mausam", "havaman", "hawaman", "barish", "baarish", "paus",
-    "मौसम", "बारिश", "तापमान", "हवामान", "पाऊस",
+    "weather", "wether", "wheather", "rain", "temperature", "temprature", "temp", "forecast", "monsoon", "humidity", "climate",
+    "mausam", "mosam", "havaman", "hawaman", "barish", "baarish", "paus",
+    "garmi", "thandi", "sardi", "dhoop", "badal",
+    "मौसम", "मोसम", "बारिश", "तापमान", "हवामान", "पाऊस",
+    "गर्मी", "ठंडी", "सर्दी", "धूप", "बादल", "उष्णता",
+    "वेदर", "टेंपरेचर", "टेम्परेचर", "फोरकास्ट", "ह्यूमिडिटी", "मानसून", "मॉनसून", "रेन",
 }
 
 
@@ -225,7 +256,7 @@ def _synthesize_with_gemini(
         "- Understand spelling mistakes, short messages, and mixed languages without correcting the user.\n"
         "- End naturally. Do not end every message with the same closing line.\n\n"
         "Knowledge and accuracy:\n"
-        "- Use ONLY the verified context provided below (verified schemes, verified agricultural advisories, live Open-Meteo weather, and GramSetu features) and safe general conversation.\n"
+        "- Use the verified context provided below (verified schemes, verified agricultural advisories, live weather data, and GramSetu features) along with your general reliable knowledge.\n"
         "- Never invent scheme names, dates, fees, phone numbers, links, eligibility rules, or pesticide/chemical dosages.\n"
         "- If you are not sure or no verified data is available, say so honestly and suggest checking the official portal or nearest Krishi Vigyan Kendra (KVK) / local office.\n"
         "- For time-sensitive details (deadlines, amounts, rules), advise verifying with the official source.\n\n"
@@ -266,23 +297,7 @@ def _synthesize_with_gemini(
         "contents": contents,
         "generationConfig": {"temperature": 0.35, "maxOutputTokens": 600},
     }
-    try:
-        with httpx.Client(timeout=12.0) as client:
-            resp = client.post(GEMINI_URL, headers={"x-goog-api-key": api_key}, json=payload)
-            if resp.status_code != 200:
-                logger.warning("Gemini synth failed %s: %s", resp.status_code, resp.text[:300])
-                return None
-            data = resp.json()
-            candidates = data.get("candidates") or []
-            if not candidates:
-                logger.warning("Gemini synth returned no candidates: %s", str(data)[:300])
-                return None
-            parts = candidates[0].get("content", {}).get("parts") or []
-            text = "".join(p.get("text", "") for p in parts).strip()
-            return text or None
-    except httpx.HTTPError as exc:
-        logger.warning("Gemini synth HTTP error: %s", exc)
-        return None
+    return _call_gemini(api_key, payload, label="synth")
 
 
 # --------------------------------------------------------------------------
@@ -310,17 +325,7 @@ def _translate_with_gemini(api_key: str, text: str, lang: str) -> str | None:
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 0, "maxOutputTokens": 800},
     }
-    try:
-        with httpx.Client(timeout=12.0) as client:
-            r = client.post(GEMINI_URL, headers={"x-goog-api-key": api_key}, json=payload)
-            if r.status_code != 200:
-                logger.warning("Gemini translate failed %s: %s", r.status_code, r.text[:300])
-                return None
-            parts = (r.json().get("candidates") or [{}])[0].get("content", {}).get("parts") or []
-            return "".join(p.get("text", "") for p in parts).strip() or None
-    except httpx.HTTPError as exc:
-        logger.warning("Gemini translate HTTP error: %s", exc)
-        return None
+    return _call_gemini(api_key, payload, label="translate")
 
 
 # --------------------------------------------------------------------------
@@ -477,7 +482,7 @@ def _generate_assistant_reply_inner(
             db.query(Scheme)
             .filter(Scheme.is_active.is_(True), Scheme.verification_status == "verified")
             .order_by(Scheme.code)
-            .limit(5)
+            .limit(20)
             .all()
         )
         elig_rows = db.query(EligibilityResult).filter(EligibilityResult.farmer_id == farmer.id).all()
@@ -487,6 +492,8 @@ def _generate_assistant_reply_inner(
         for s in schemes:
             if farmer.state and s.state and s.state.lower() != farmer.state.lower():
                 continue
+            if len(lines) >= 6:
+                break
             title = s.title_translations.get(lang) or s.title_translations.get("en") or s.code
             benefit = s.benefit_summary_translations.get(lang) or s.benefit_summary_translations.get("en") or ""
             er = elig_by_scheme.get(s.id)
@@ -518,6 +525,12 @@ def _generate_assistant_reply_inner(
             )
             reply = header + "\n" + "\n".join(lines)
         else:
+            if settings.GEMINI_API_KEY:
+                gem = _synthesize_with_gemini(
+                    settings.GEMINI_API_KEY, user_message, lang, [GRAMSETU_KNOWLEDGE_BASE], farmer.state, [], history=history
+                )
+                if gem:
+                    return gem, detected_lang, intent, citations, f"gemini:{GEMINI_MODEL}"
             reply = (
                 "आपके प्रोफ़ाइल के अनुसार अभी कोई सत्यापित योजना नहीं मिली। कृपया योजना मित्र देखें या अपने राज्य और भूमि की जानकारी अपडेट करें।"
                 if lang == "hi"
@@ -562,12 +575,16 @@ def _generate_assistant_reply_inner(
         crop_tag=crop_filter,
         limit=3,
     )
+    chunks = [c for c in chunks if c.similarity >= 0.30]
     if not chunks:
         # Retry without language filter for cross-lingual knowledge retrieval
-        chunks = retrieve_knowledge_chunks(db, user_message, crop_tag=crop_filter, limit=3)
+        chunks = [
+            c for c in retrieve_knowledge_chunks(db, user_message, crop_tag=crop_filter, limit=3)
+            if c.similarity >= 0.30
+        ]
 
     if not chunks:
-        if intent == "general_help" and settings.GEMINI_API_KEY:
+        if settings.GEMINI_API_KEY:
             gem = _synthesize_with_gemini(
                 settings.GEMINI_API_KEY, user_message, lang, [GRAMSETU_KNOWLEDGE_BASE], farmer.state, farmer_crops, history=history
             )
