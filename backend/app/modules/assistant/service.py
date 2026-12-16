@@ -28,16 +28,17 @@ LANG_NAMES = {
 def _extract_requested_location(user_message: str) -> str | None:
     text = user_message.strip()
     patterns = [
-        r"(?:weather|forecast|temperature|rain|humidity)\s+(?:in|of|at|for)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,50})",
-        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|चे|चा)\s+(?:weather|mausam|havaman|hawaman|मौसम|हवामान|बारिश|तापमान)",
-        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:weather|forecast|temperature|mausam|havaman|hawaman|मौसम|हवामान)\b",
-        r"\b(?:weather|forecast|temperature|mausam|havaman|hawaman|मौसम|हवामान)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40})$",
+        r"(?:weather|forecast|temperature|rain|humidity|वेदर|टेंपरेचर|टेम्परेचर|फोरकास्ट)\s+(?:in|of|at|for|ऑफ|ऑफ़|इन|फॉर|का|की|के)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,50})",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:ka|ki|ke|में|का|की|के|चे|चा)\s+(?:weather|mausam|mosam|havaman|hawaman|मौसम|हवामान|बारिश|तापमान|वेदर)",
+        r"([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40}?)\s+(?:weather|forecast|temperature|mausam|mosam|havaman|hawaman|मौसम|हवामान|वेदर)\b",
+        r"\b(?:weather|forecast|temperature|mausam|mosam|havaman|hawaman|मौसम|हवामान|वेदर)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s,-]{1,40})$",
     ]
     noise = {
         "today", "tomorrow", "now", "right", "please", "what", "is", "the", "tell", "me",
         "show", "give", "my", "area", "here", "current", "live", "aaj", "kya", "hai",
         "ka", "ki", "ke", "cha", "chi", "che", "kaisa", "kaisi",
         "आज", "अभी", "क्या", "है", "सध्या", "कसा", "आहे",
+        "व्हाट", "इस", "द", "ऑफ", "ऑफ़", "इन", "फॉर", "वेदर", "टेल", "मी",
     }
     for pat in patterns:
         m = re.search(pat, text, flags=re.IGNORECASE)
@@ -177,9 +178,10 @@ CROP_KEYWORDS = {
 }
 DOSAGE_KEYWORDS = {"dosage", "dose", "ml per liter", "spray quantity", "pesticide amount", "मात्रा", "कितना छिड़काव", "औषध प्रमाण"}
 WEATHER_KEYWORDS = {
-    "weather", "rain", "temperature", "temp", "forecast", "monsoon", "humidity", "climate",
-    "mausam", "havaman", "hawaman", "barish", "baarish", "paus",
-    "मौसम", "बारिश", "तापमान", "हवामान", "पाऊस",
+    "weather", "wether", "wheather", "rain", "temperature", "temprature", "temp", "forecast", "monsoon", "humidity", "climate",
+    "mausam", "mosam", "havaman", "hawaman", "barish", "baarish", "paus",
+    "मौसम", "मोसम", "बारिश", "तापमान", "हवामान", "पाऊस",
+    "वेदर", "टेंपरेचर", "टेम्परेचर", "फोरकास्ट", "ह्यूमिडिटी", "मानसून", "मॉनसून", "रेन",
 }
 
 
