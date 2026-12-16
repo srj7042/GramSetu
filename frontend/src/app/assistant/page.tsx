@@ -136,7 +136,17 @@ export default function AssistantPage() {
     e.preventDefault();
     if (!input.trim() || sending) return;
     const text = input.trim();
+    const tempId = `temp-${Date.now()}`;
+    const optimisticMsg: ChatMessage = {
+      id: tempId,
+      role: "user",
+      content: text,
+      detected_language: lang,
+      intent: null,
+      citations: [],
+    };
     setInput("");
+    setMessages((prev) => [...prev, optimisticMsg]);
     setSending(true);
     try {
       const res = await apiFetch<{
@@ -152,8 +162,15 @@ export default function AssistantPage() {
         }),
       });
       setConversationId(res.conversation_id);
-      setMessages((prev) => [...prev, res.user_message, res.assistant_message]);
+      setMessages((prev) => [
+        ...prev.filter((m) => m.id !== tempId),
+        res.user_message,
+        res.assistant_message,
+      ]);
       refreshConversations();
+    } catch {
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setInput(text);
     } finally {
       setSending(false);
     }
@@ -252,6 +269,12 @@ export default function AssistantPage() {
               )}
             </div>
           ))}
+
+          {sending && (
+            <div className="bg-white border-2 border-[#D4CEC0] text-[#46544B] rounded-xl p-4 text-sm max-w-[68ch] mr-4 animate-pulse">
+              {t("saathi_thinking", "GramSetu Saathi is thinking...")}
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSend} className="bg-white rounded-xl border-2 border-[#14452B] p-2 flex items-center gap-2">
