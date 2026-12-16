@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Mic, MicOff, Send, Volume2 } from "lucide-react";
+import { Mic, MicOff, Send, Volume2, VolumeX } from "lucide-react";
 import { MobileShell } from "@/components/MobileShell";
 import { useApp } from "@/components/AppProvider";
 import { apiFetch } from "@/lib/api";
@@ -42,6 +42,7 @@ export default function AssistantPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [listening, setListening] = useState(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus | null>(null);
 
   function refreshConversations() {
@@ -53,9 +54,22 @@ export default function AssistantPage() {
   useEffect(() => {
     apiFetch<VoiceStatus>("/api/v1/language/voice-status").then(setVoiceStatus).catch(() => undefined);
     refreshConversations();
+    return () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
   }, []);
 
+  function stopSpeaking() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMessageId(null);
+  }
+
   async function selectConversation(id: string) {
+    stopSpeaking();
     if (!id) {
       setConversationId(null);
       setMessages([]);
@@ -71,6 +85,7 @@ export default function AssistantPage() {
   }
 
   function startNewConversation() {
+    stopSpeaking();
     setConversationId(null);
     setMessages([]);
     setInput("");
@@ -102,11 +117,18 @@ export default function AssistantPage() {
     recognition.start();
   }
 
-  function speakText(text: string) {
+  function speakText(messageId: string, text: string) {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (speakingMessageId === messageId) {
+      stopSpeaking();
+      return;
+    }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = lang === "hi" ? "hi-IN" : lang === "mr" ? "mr-IN" : "en-IN";
+    utter.onend = () => setSpeakingMessageId((cur) => (cur === messageId ? null : cur));
+    utter.onerror = () => setSpeakingMessageId((cur) => (cur === messageId ? null : cur));
+    setSpeakingMessageId(messageId);
     window.speechSynthesis.speak(utter);
   }
 
@@ -198,11 +220,22 @@ export default function AssistantPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => speakText(m.content)}
-                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#14452B]"
+                    onClick={() => speakText(m.id, m.content)}
+                    className={`inline-flex items-center gap-1.5 text-xs font-extrabold ${
+                      speakingMessageId === m.id ? "text-red-700" : "text-[#14452B]"
+                    }`}
                   >
-                    <Volume2 className="w-4 h-4" />
-                    <span>{t("listen", "Listen")}</span>
+                    {speakingMessageId === m.id ? (
+                      <>
+                        <VolumeX className="w-4 h-4" />
+                        <span>{t("stop_listening", "Stop")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-4 h-4" />
+                        <span>{t("listen", "Listen")}</span>
+                      </>
+                    )}
                   </button>
                   {m.intent && <span className="text-[11px] font-semibold text-[#46544B]">Intent: {m.intent}</span>}
                 </div>
